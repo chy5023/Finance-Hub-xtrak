@@ -49,6 +49,7 @@ export const expenseItems = pgTable("expense_items", {
   expenseId: varchar("expense_id").notNull(),
   categoryId: varchar("category_id"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }),
   note: text("note"),
 });
 
