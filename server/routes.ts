@@ -158,7 +158,7 @@ export async function registerRoutes(
           { name: "Transportation", icon: "car", color: "#f59e0b", userId, isDefault: true },
           { name: "Shopping", icon: "shopping-bag", color: "#8b5cf6", userId, isDefault: true },
           { name: "Entertainment", icon: "film", color: "#ec4899", userId, isDefault: true },
-          { name: "Bills & Utilities", icon: "zap", color: "#ef4444", userId, isDefault: true },
+          { name: "Energy & Telecom", icon: "zap", color: "#ef4444", userId, isDefault: true },
           { name: "Health", icon: "heart", color: "#06b6d4", userId, isDefault: true },
         ];
         for (const d of defaults) {
