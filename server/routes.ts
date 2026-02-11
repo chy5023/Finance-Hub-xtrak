@@ -5,6 +5,11 @@ import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integra
 import { insertExpenseSchema, insertCategorySchema } from "@shared/schema";
 import { z } from "zod";
 import OpenAI from "openai";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { authStorage } from "./replit_integrations/auth/storage";
+import { users } from "@shared/models/auth";
+import { db } from "./db";
+import { eq, sql } from "drizzle-orm";
 
 const createExpenseSchema = insertExpenseSchema.omit({ userId: true });
 const updateExpenseSchema = createExpenseSchema.partial();
@@ -390,7 +395,7 @@ If the total doesn't match the sum of items, adjust accordingly.`,
     }
   });
 
-  // ---- SUBSCRIPTION ----
+  // ---- SUBSCRIPTION (Stripe) ----
   app.get("/api/subscription", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -407,9 +412,36 @@ If the total doesn't match the sum of items, adjust accordingly.`,
           trialEndDate: trialEnd,
         });
       }
-      if (sub.plan === "trial" && sub.trialEndDate && new Date(sub.trialEndDate) < new Date()) {
-        sub = (await storage.updateSubscription(userId, { status: "expired" }))!;
+
+      const user = await authStorage.getUser(userId);
+      if (user?.stripeCustomerId) {
+        const stripeSubs = await db.execute(
+          sql`SELECT * FROM stripe.subscriptions WHERE customer = ${user.stripeCustomerId} ORDER BY created DESC LIMIT 1`
+        );
+        const stripeSub = stripeSubs.rows[0] as any;
+        if (stripeSub) {
+          const plan = stripeSub.metadata?.plan || (stripeSub.items?.[0]?.price?.recurring?.interval === "year" ? "yearly" : "monthly");
+          const stripeStatus = stripeSub.status;
+          let appStatus = "active";
+          if (stripeStatus === "canceled" || stripeStatus === "unpaid" || stripeStatus === "incomplete_expired") {
+            appStatus = "expired";
+          } else if (stripeStatus === "trialing") {
+            appStatus = "active";
+          }
+
+          sub = (await storage.updateSubscription(userId, {
+            plan: plan,
+            status: appStatus,
+            currentPeriodStart: stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000) : undefined,
+            currentPeriodEnd: stripeSub.current_period_end ? new Date(stripeSub.current_period_end * 1000) : undefined,
+          }))!;
+        }
+      } else {
+        if (sub.plan === "trial" && sub.trialEndDate && new Date(sub.trialEndDate) < new Date()) {
+          sub = (await storage.updateSubscription(userId, { status: "expired" }))!;
+        }
       }
+
       res.json(sub);
     } catch (error) {
       console.error("Error fetching subscription:", error);
@@ -417,45 +449,100 @@ If the total doesn't match the sum of items, adjust accordingly.`,
     }
   });
 
-  app.post("/api/subscription/subscribe", isAuthenticated, async (req: any, res) => {
+  app.get("/api/stripe/publishable-key", isAuthenticated, async (_req: any, res) => {
+    try {
+      const key = await getStripePublishableKey();
+      res.json({ publishableKey: key });
+    } catch (error) {
+      console.error("Error getting publishable key:", error);
+      res.status(500).json({ message: "Failed to get Stripe key" });
+    }
+  });
+
+  app.get("/api/stripe/prices", isAuthenticated, async (_req: any, res) => {
+    try {
+      const result = await db.execute(sql`
+        SELECT
+          p.id as product_id,
+          p.name as product_name,
+          p.metadata as product_metadata,
+          pr.id as price_id,
+          pr.unit_amount,
+          pr.currency,
+          pr.recurring
+        FROM stripe.products p
+        JOIN stripe.prices pr ON pr.product = p.id AND pr.active = true
+        WHERE p.active = true
+        ORDER BY pr.unit_amount ASC
+      `);
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Error fetching prices:", error);
+      res.status(500).json({ message: "Failed to fetch prices" });
+    }
+  });
+
+  app.post("/api/stripe/checkout", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { plan } = subscribeSchema.parse(req.body);
+      const { priceId } = z.object({ priceId: z.string() }).parse(req.body);
 
-      let sub = await storage.getSubscription(userId);
-      if (!sub) {
-        const trialStart = new Date();
-        const trialEnd = new Date(trialStart);
-        trialEnd.setDate(trialEnd.getDate() + 7);
-        sub = await storage.createSubscription({
-          userId,
-          plan: "trial",
-          status: "active",
-          trialStartDate: trialStart,
-          trialEndDate: trialEnd,
+      const user = await authStorage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email || undefined,
+          metadata: { userId },
         });
+        customerId = customer.id;
+        await db.update(users).set({ stripeCustomerId: customerId }).where(eq(users.id, userId));
       }
 
-      const now = new Date();
-      const periodEnd = new Date(now);
-      if (plan === "monthly") {
-        periodEnd.setMonth(periodEnd.getMonth() + 1);
-      } else {
-        periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-      }
-      const updated = await storage.updateSubscription(userId, {
-        plan,
-        status: "active",
-        currentPeriodStart: now,
-        currentPeriodEnd: periodEnd,
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const session = await stripe.checkout.sessions.create({
+        customer: customerId,
+        payment_method_types: ["card"],
+        line_items: [{ price: priceId, quantity: 1 }],
+        mode: "subscription",
+        success_url: `${baseUrl}/subscription?success=true`,
+        cancel_url: `${baseUrl}/subscription?canceled=true`,
       });
-      res.json(updated);
+
+      res.json({ url: session.url });
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
-      console.error("Error subscribing:", error);
-      res.status(500).json({ message: "Failed to subscribe" });
+      console.error("Error creating checkout:", error);
+      res.status(500).json({ message: "Failed to create checkout session" });
+    }
+  });
+
+  app.post("/api/stripe/portal", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await authStorage.getUser(userId);
+      if (!user?.stripeCustomerId) {
+        return res.status(400).json({ message: "No active subscription" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const session = await stripe.billingPortal.sessions.create({
+        customer: user.stripeCustomerId,
+        return_url: `${baseUrl}/subscription`,
+      });
+
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating portal:", error);
+      res.status(500).json({ message: "Failed to create portal session" });
     }
   });
 

@@ -6,26 +6,45 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Check, Clock, AlertTriangle, CreditCard, Sparkles } from "lucide-react";
+import { Check, Clock, AlertTriangle, CreditCard, Sparkles, Settings } from "lucide-react";
 import type { Subscription } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+
+interface StripePrice {
+  product_id: string;
+  product_name: string;
+  product_metadata: Record<string, string>;
+  price_id: string;
+  unit_amount: number;
+  currency: string;
+  recurring: { interval: string; trial_period_days?: number };
+}
 
 export default function SubscriptionPage() {
   const { t } = useI18n();
   const { toast } = useToast();
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const checkoutSuccess = urlParams.get("success") === "true";
+  const checkoutCanceled = urlParams.get("canceled") === "true";
+
   const { data: subscription, isLoading } = useQuery<Subscription>({
     queryKey: ["/api/subscription"],
   });
 
-  const subscribeMutation = useMutation({
-    mutationFn: async (plan: string) => {
-      const res = await apiRequest("POST", "/api/subscription/subscribe", { plan });
+  const { data: prices, isLoading: pricesLoading } = useQuery<StripePrice[]>({
+    queryKey: ["/api/stripe/prices"],
+  });
+
+  const checkoutMutation = useMutation({
+    mutationFn: async (priceId: string) => {
+      const res = await apiRequest("POST", "/api/stripe/checkout", { priceId });
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
-      toast({ title: "Subscribed!", description: "Your subscription is now active." });
+    onSuccess: (data: { url: string }) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
     },
     onError: (error: Error) => {
       if (isUnauthorizedError(error)) {
@@ -37,7 +56,22 @@ export default function SubscriptionPage() {
     },
   });
 
-  if (isLoading) {
+  const portalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/stripe/portal");
+      return res.json();
+    },
+    onSuccess: (data: { url: string }) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
+
+  if (isLoading || pricesLoading) {
     return (
       <div className="p-4 sm:p-6 space-y-6">
         <h1 className="text-2xl font-serif font-bold">{t("subscription.title")}</h1>
@@ -54,6 +88,13 @@ export default function SubscriptionPage() {
   const now = new Date();
   const daysLeft = trialEndDate ? Math.max(0, Math.ceil((trialEndDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
 
+  const monthlyPrice = prices?.find(p => p.recurring?.interval === "month");
+  const yearlyPrice = prices?.find(p => p.recurring?.interval === "year");
+
+  const formatPrice = (amount: number, currency: string) => {
+    return `${currency.toUpperCase()} ${(amount / 100).toFixed(2)}`;
+  };
+
   const features = [
     t("subscription.feature1"),
     t("subscription.feature2"),
@@ -65,6 +106,34 @@ export default function SubscriptionPage() {
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <h1 className="text-2xl font-serif font-bold" data-testid="text-subscription-title">{t("subscription.title")}</h1>
+
+      {checkoutSuccess && (
+        <Card className="p-5 border-primary/30 bg-primary/5">
+          <div className="flex items-start gap-4">
+            <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 flex-shrink-0">
+              <Check className="w-5 h-5 text-primary" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold">{t("subscription.successTitle")}</h3>
+              <p className="text-sm text-muted-foreground">{t("subscription.successDesc")}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {checkoutCanceled && (
+        <Card className="p-5 border-muted-foreground/30">
+          <div className="flex items-start gap-4">
+            <div className="flex items-center justify-center w-10 h-10 rounded-md bg-muted flex-shrink-0">
+              <AlertTriangle className="w-5 h-5 text-muted-foreground" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold">{t("subscription.canceledTitle")}</h3>
+              <p className="text-sm text-muted-foreground">{t("subscription.canceledDesc")}</p>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {isTrialActive && (
         <Card className="p-5 border-primary/30 bg-primary/5">
@@ -108,15 +177,25 @@ export default function SubscriptionPage() {
             <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 flex-shrink-0">
               <Sparkles className="w-5 h-5 text-primary" />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-semibold">{subscription?.plan === "monthly" ? t("subscription.monthly") : t("subscription.yearly")}</h3>
                 <Badge variant="default">{t("subscription.active")}</Badge>
               </div>
               <p className="text-sm text-muted-foreground">
                 {subscription?.currentPeriodEnd &&
-                  `Next billing: ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}`}
+                  `${t("subscription.nextBilling")}: ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}`}
               </p>
+              <Button
+                variant="outline"
+                className="mt-2 gap-2"
+                onClick={() => portalMutation.mutate()}
+                disabled={portalMutation.isPending}
+                data-testid="button-manage-subscription"
+              >
+                <Settings className="w-4 h-4" />
+                {t("subscription.manage")}
+              </Button>
             </div>
           </div>
         </Card>
@@ -126,7 +205,10 @@ export default function SubscriptionPage() {
         <Card className={`p-6 space-y-4 ${subscription?.plan === "monthly" && isSubscribed ? "border-primary" : ""}`}>
           <div className="space-y-1">
             <h3 className="font-semibold text-lg">{t("subscription.monthly")}</h3>
-            <p className="text-3xl font-bold">{t("subscription.monthlyPrice")}</p>
+            <p className="text-3xl font-bold">
+              {monthlyPrice ? formatPrice(monthlyPrice.unit_amount, monthlyPrice.currency) : t("subscription.monthlyPrice")}
+            </p>
+            <p className="text-xs text-muted-foreground">{t("subscription.perMonth")}</p>
           </div>
           <ul className="space-y-2">
             {features.map((f) => (
@@ -138,8 +220,8 @@ export default function SubscriptionPage() {
           </ul>
           <Button
             className="w-full gap-2"
-            onClick={() => subscribeMutation.mutate("monthly")}
-            disabled={subscribeMutation.isPending || (isSubscribed && subscription?.plan === "monthly")}
+            onClick={() => monthlyPrice && checkoutMutation.mutate(monthlyPrice.price_id)}
+            disabled={checkoutMutation.isPending || !monthlyPrice || (isSubscribed && subscription?.plan === "monthly")}
             data-testid="button-subscribe-monthly"
           >
             <CreditCard className="w-4 h-4" />
@@ -153,9 +235,12 @@ export default function SubscriptionPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold text-lg">{t("subscription.yearly")}</h3>
-              <Badge variant="secondary">Save 30%</Badge>
+              <Badge variant="secondary">{t("subscription.save30")}</Badge>
             </div>
-            <p className="text-3xl font-bold">{t("subscription.yearlyPrice")}</p>
+            <p className="text-3xl font-bold">
+              {yearlyPrice ? formatPrice(yearlyPrice.unit_amount, yearlyPrice.currency) : t("subscription.yearlyPrice")}
+            </p>
+            <p className="text-xs text-muted-foreground">{t("subscription.perYear")}</p>
           </div>
           <ul className="space-y-2">
             {features.map((f) => (
@@ -167,8 +252,8 @@ export default function SubscriptionPage() {
           </ul>
           <Button
             className="w-full gap-2"
-            onClick={() => subscribeMutation.mutate("yearly")}
-            disabled={subscribeMutation.isPending || (isSubscribed && subscription?.plan === "yearly")}
+            onClick={() => yearlyPrice && checkoutMutation.mutate(yearlyPrice.price_id)}
+            disabled={checkoutMutation.isPending || !yearlyPrice || (isSubscribed && subscription?.plan === "yearly")}
             data-testid="button-subscribe-yearly"
           >
             <CreditCard className="w-4 h-4" />
@@ -178,6 +263,12 @@ export default function SubscriptionPage() {
           </Button>
         </Card>
       </div>
+
+      {monthlyPrice?.recurring?.trial_period_days && !isSubscribed && (
+        <p className="text-xs text-center text-muted-foreground" data-testid="text-trial-info">
+          {t("subscription.trialIncluded")}
+        </p>
+      )}
     </div>
   );
 }
