@@ -34,6 +34,8 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - Settings for language and currency preferences
 - Subscription system with 7-day free trial, monthly (CHF 2.99) and yearly (CHF 24.99) plans
 - Multi-language: German (default), French, Italian, English, Spanish
+- Browser language auto-detection on first visit (falls back to German)
+- QR code sharing: generate/download QR code to share the app link for mobile access
 - Default currency: CHF
 - Dark mode support
 - Responsive design
@@ -58,6 +60,7 @@ All protected by isAuthenticated middleware:
 - `/stores` - Store management
 - `/settings` - Language and currency preferences
 - `/subscription` - Subscription plans
+- `/share` - QR code sharing page for mobile access
 
 ## Running
 - `npm run dev` starts Express + Vite on port 5000

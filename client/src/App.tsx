@@ -17,6 +17,7 @@ import CategoriesPage from "@/pages/categories";
 import SettingsPage from "@/pages/settings";
 import StoresPage from "@/pages/stores";
 import SubscriptionPage from "@/pages/subscription";
+import SharePage from "@/pages/share";
 import NotFound from "@/pages/not-found";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -38,6 +39,7 @@ function AuthenticatedRouter() {
       <Route path="/stores" component={StoresPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/subscription" component={SubscriptionPage} />
+      <Route path="/share" component={SharePage} />
       <Route component={NotFound} />
     </Switch>
   );

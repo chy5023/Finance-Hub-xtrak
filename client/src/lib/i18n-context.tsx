@@ -1,5 +1,17 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
-import { t as translate } from "./i18n";
+import { t as translate, SUPPORTED_LANGUAGES } from "./i18n";
+
+const SUPPORTED_CODES = SUPPORTED_LANGUAGES.map(l => l.code);
+
+function detectBrowserLanguage(): string {
+  if (typeof window === "undefined") return "de";
+  const langs = navigator.languages || [navigator.language];
+  for (const lang of langs) {
+    const code = lang.toLowerCase().split("-")[0];
+    if (SUPPORTED_CODES.includes(code)) return code;
+  }
+  return "de";
+}
 
 interface I18nContextType {
   language: string;
@@ -20,7 +32,11 @@ const I18nContext = createContext<I18nContextType>({
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("expense-lang") || "de";
+      const saved = localStorage.getItem("expense-lang");
+      if (saved) return saved;
+      const detected = detectBrowserLanguage();
+      localStorage.setItem("expense-lang", detected);
+      return detected;
     }
     return "de";
   });
