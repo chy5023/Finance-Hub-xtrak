@@ -1,15 +1,17 @@
+import { useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider, useTheme } from "@/lib/theme-provider";
-import { I18nProvider } from "@/lib/i18n-context";
+import { I18nProvider, useI18n } from "@/lib/i18n-context";
 import { useAuth } from "@/hooks/use-auth";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
 import { Moon, Sun } from "lucide-react";
+import type { UserPreferences } from "@shared/schema";
 import LandingPage from "@/pages/landing";
 import DashboardPage from "@/pages/dashboard";
 import ExpensesPage from "@/pages/expenses";
@@ -18,6 +20,7 @@ import SettingsPage from "@/pages/settings";
 import StoresPage from "@/pages/stores";
 import SubscriptionPage from "@/pages/subscription";
 import SharePage from "@/pages/share";
+import FeedbackPage from "@/pages/feedback";
 import NotFound from "@/pages/not-found";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -40,9 +43,32 @@ function AuthenticatedRouter() {
       <Route path="/settings" component={SettingsPage} />
       <Route path="/subscription" component={SubscriptionPage} />
       <Route path="/share" component={SharePage} />
+      <Route path="/feedback" component={FeedbackPage} />
       <Route component={NotFound} />
     </Switch>
   );
+}
+
+function PreferencesBootstrap() {
+  const { language, setLanguage, setCurrency } = useI18n();
+  const { data: prefs } = useQuery<UserPreferences>({
+    queryKey: ["/api/preferences"],
+    queryFn: async () => {
+      const res = await fetch(`/api/preferences?lang=${encodeURIComponent(language)}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch preferences");
+      return res.json();
+    },
+    staleTime: Infinity,
+  });
+
+  useEffect(() => {
+    if (prefs) {
+      setLanguage(prefs.language);
+      setCurrency(prefs.defaultCurrency);
+    }
+  }, [prefs, setLanguage, setCurrency]);
+
+  return null;
 }
 
 function AuthenticatedApp() {
@@ -53,6 +79,7 @@ function AuthenticatedApp() {
 
   return (
     <SidebarProvider style={style as React.CSSProperties}>
+      <PreferencesBootstrap />
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">

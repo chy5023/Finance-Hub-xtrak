@@ -5,7 +5,8 @@ import {
   type ExpenseItem, type InsertExpenseItem,
   type Subscription, type InsertSubscription,
   type UserPreferences, type InsertUserPreferences,
-  categories, stores, expenses, expenseItems, subscriptions, userPreferences,
+  type Feedback, type InsertFeedback,
+  categories, stores, expenses, expenseItems, subscriptions, userPreferences, feedback,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -39,6 +40,9 @@ export interface IStorage {
 
   getPreferences(userId: string): Promise<UserPreferences | undefined>;
   upsertPreferences(userId: string, data: { language: string; defaultCurrency: string }): Promise<UserPreferences>;
+
+  getFeedback(userId: string): Promise<Feedback[]>;
+  createFeedback(data: InsertFeedback): Promise<Feedback>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -155,6 +159,15 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return pref;
+  }
+
+  async getFeedback(userId: string): Promise<Feedback[]> {
+    return db.select().from(feedback).where(eq(feedback.userId, userId)).orderBy(desc(feedback.createdAt));
+  }
+
+  async createFeedback(data: InsertFeedback): Promise<Feedback> {
+    const [fb] = await db.insert(feedback).values(data).returning();
+    return fb;
   }
 }
 

@@ -13,7 +13,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - **State**: TanStack React Query
 
 ## Architecture
-- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, subscriptions, preferences)
+- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, subscriptions, preferences, feedback)
 - `shared/models/auth.ts` - Auth-related schemas (users, sessions)
 - `server/routes.ts` - All API endpoints with auth middleware
 - `server/storage.ts` - Database storage layer (DatabaseStorage)
@@ -52,6 +52,7 @@ All protected by isAuthenticated middleware:
 - GET /api/subscription - Get subscription (auto-creates trial)
 - POST /api/subscription/subscribe - Subscribe to plan
 - GET/PUT /api/preferences - Get/Update user preferences
+- GET/POST /api/feedback - List/Submit user feedback (feature requests, feedback, support)
 
 ## Pages
 - `/` - Dashboard with stats and charts
@@ -61,6 +62,7 @@ All protected by isAuthenticated middleware:
 - `/settings` - Language and currency preferences
 - `/subscription` - Subscription plans
 - `/share` - QR code sharing page for mobile access
+- `/feedback` - Feedback, feature requests, and support messages
 
 ## Running
 - `npm run dev` starts Express + Vite on port 5000

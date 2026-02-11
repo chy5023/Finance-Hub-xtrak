@@ -465,7 +465,10 @@ If the total doesn't match the sum of items, adjust accordingly.`,
       const userId = req.user.claims.sub;
       let prefs = await storage.getPreferences(userId);
       if (!prefs) {
-        prefs = await storage.upsertPreferences(userId, { language: "de", defaultCurrency: "CHF" });
+        const detectedLang = typeof req.query.lang === "string" ? req.query.lang : "de";
+        const supportedLangs = ["de", "fr", "it", "en", "es"];
+        const lang = supportedLangs.includes(detectedLang) ? detectedLang : "de";
+        prefs = await storage.upsertPreferences(userId, { language: lang, defaultCurrency: "CHF" });
       }
       res.json(prefs);
     } catch (error) {
@@ -486,6 +489,39 @@ If the total doesn't match the sum of items, adjust accordingly.`,
       }
       console.error("Error saving preferences:", error);
       res.status(500).json({ message: "Failed to save preferences" });
+    }
+  });
+
+  // ---- FEEDBACK ----
+  const feedbackSchema = z.object({
+    type: z.enum(["feature", "feedback", "support"]),
+    subject: z.string().min(1).max(200),
+    message: z.string().min(1).max(2000),
+  });
+
+  app.get("/api/feedback", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const items = await storage.getFeedback(userId);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching feedback:", error);
+      res.status(500).json({ message: "Failed to fetch feedback" });
+    }
+  });
+
+  app.post("/api/feedback", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = feedbackSchema.parse(req.body);
+      const fb = await storage.createFeedback({ userId, ...parsed });
+      res.json(fb);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating feedback:", error);
+      res.status(500).json({ message: "Failed to submit feedback" });
     }
   });
 
