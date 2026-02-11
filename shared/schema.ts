@@ -14,15 +14,32 @@ export const categories = pgTable("categories", {
   isDefault: boolean("is_default").notNull().default(false),
 });
 
+export const stores = pgTable("stores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  defaultCategoryId: varchar("default_category_id"),
+  isDefault: boolean("is_default").notNull().default(false),
+});
+
 export const expenses = pgTable("expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
+  storeId: varchar("store_id"),
   categoryId: varchar("category_id"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
-  currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+  currency: varchar("currency", { length: 3 }).notNull().default("CHF"),
   description: text("description").notNull(),
   date: timestamp("date").notNull().defaultNow(),
   notes: text("notes"),
+});
+
+export const expenseItems = pgTable("expense_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  expenseId: varchar("expense_id").notNull(),
+  categoryId: varchar("category_id"),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  note: text("note"),
 });
 
 export const subscriptions = pgTable("subscriptions", {
@@ -39,22 +56,30 @@ export const subscriptions = pgTable("subscriptions", {
 export const userPreferences = pgTable("user_preferences", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique(),
-  language: varchar("language", { length: 10 }).notNull().default("en"),
-  defaultCurrency: varchar("default_currency", { length: 3 }).notNull().default("USD"),
+  language: varchar("language", { length: 10 }).notNull().default("de"),
+  defaultCurrency: varchar("default_currency", { length: 3 }).notNull().default("CHF"),
 });
 
 export const insertCategorySchema = createInsertSchema(categories).omit({ id: true });
+export const insertStoreSchema = createInsertSchema(stores).omit({ id: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true }).extend({
   amount: z.string().or(z.number()).transform(val => String(val)),
   date: z.string().or(z.date()).transform(val => typeof val === "string" ? new Date(val) : val),
+});
+export const insertExpenseItemSchema = createInsertSchema(expenseItems).omit({ id: true }).extend({
+  amount: z.string().or(z.number()).transform(val => String(val)),
 });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true });
 export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({ id: true });
 
 export type Category = typeof categories.$inferSelect;
 export type InsertCategory = z.infer<typeof insertCategorySchema>;
+export type Store = typeof stores.$inferSelect;
+export type InsertStore = z.infer<typeof insertStoreSchema>;
 export type Expense = typeof expenses.$inferSelect;
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
+export type ExpenseItem = typeof expenseItems.$inferSelect;
+export type InsertExpenseItem = z.infer<typeof insertExpenseItemSchema>;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 export type UserPreferences = typeof userPreferences.$inferSelect;

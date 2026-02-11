@@ -10,26 +10,26 @@ interface I18nContextType {
 }
 
 const I18nContext = createContext<I18nContextType>({
-  language: "en",
+  language: "de",
   setLanguage: () => {},
   t: (key: string) => key,
-  currency: "USD",
+  currency: "CHF",
   setCurrency: () => {},
 });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("expense-lang") || "en";
+      return localStorage.getItem("expense-lang") || "de";
     }
-    return "en";
+    return "de";
   });
 
   const [currency, setCurrency] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("expense-currency") || "USD";
+      return localStorage.getItem("expense-currency") || "CHF";
     }
-    return "USD";
+    return "CHF";
   });
 
   const handleSetLanguage = useCallback((lang: string) => {
