@@ -15,6 +15,7 @@ import DashboardPage from "@/pages/dashboard";
 import ExpensesPage from "@/pages/expenses";
 import CategoriesPage from "@/pages/categories";
 import SettingsPage from "@/pages/settings";
+import StoresPage from "@/pages/stores";
 import SubscriptionPage from "@/pages/subscription";
 import NotFound from "@/pages/not-found";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +35,7 @@ function AuthenticatedRouter() {
       <Route path="/" component={DashboardPage} />
       <Route path="/expenses" component={ExpensesPage} />
       <Route path="/categories" component={CategoriesPage} />
+      <Route path="/stores" component={StoresPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/subscription" component={SubscriptionPage} />
       <Route component={NotFound} />

@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { insertExpenseSchema, insertCategorySchema } from "@shared/schema";
 import { z } from "zod";
+import OpenAI from "openai";
 
 const createExpenseSchema = insertExpenseSchema.omit({ userId: true });
 const updateExpenseSchema = createExpenseSchema.partial();
@@ -12,6 +13,17 @@ const createCategorySchema = z.object({
   name: z.string().min(1).max(100),
   icon: z.string().default("receipt"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#22c55e"),
+});
+
+const createStoreSchema = z.object({
+  name: z.string().min(1).max(100),
+  defaultCategoryId: z.string().nullable().optional(),
+});
+
+const expenseItemSchema = z.object({
+  categoryId: z.string().nullable().optional(),
+  amount: z.string().or(z.number()).transform(val => String(val)),
+  note: z.string().nullable().optional(),
 });
 
 const preferencesSchema = z.object({
@@ -30,11 +42,18 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
 
+  // ---- EXPENSES ----
   app.get("/api/expenses", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const items = await storage.getExpenses(userId);
-      res.json(items);
+      const withItems = await Promise.all(
+        items.map(async (exp) => {
+          const expItems = await storage.getExpenseItems(exp.id);
+          return { ...exp, items: expItems };
+        })
+      );
+      res.json(withItems);
     } catch (error) {
       console.error("Error fetching expenses:", error);
       res.status(500).json({ message: "Failed to fetch expenses" });
@@ -44,13 +63,27 @@ export async function registerRoutes(
   app.post("/api/expenses", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const parsed = createExpenseSchema.parse(req.body);
+      const { items: splitItems, ...expenseData } = req.body;
+      const parsed = createExpenseSchema.parse(expenseData);
       const expense = await storage.createExpense({
         ...parsed,
         userId,
         date: parsed.date ? new Date(parsed.date) : new Date(),
       });
-      res.json(expense);
+
+      let createdItems: any[] = [];
+      if (splitItems && Array.isArray(splitItems) && splitItems.length > 0) {
+        for (const item of splitItems) {
+          const parsedItem = expenseItemSchema.parse(item);
+          const created = await storage.createExpenseItem({
+            ...parsedItem,
+            expenseId: expense.id,
+          });
+          createdItems.push(created);
+        }
+      }
+
+      res.json({ ...expense, items: createdItems });
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -67,11 +100,28 @@ export async function registerRoutes(
       if (!existing || existing.userId !== userId) {
         return res.status(404).json({ message: "Expense not found" });
       }
-      const parsed = updateExpenseSchema.parse(req.body);
+      const { items: splitItems, ...expenseData } = req.body;
+      const parsed = updateExpenseSchema.parse(expenseData);
       const data: any = { ...parsed };
       if (data.date) data.date = new Date(data.date);
       const updated = await storage.updateExpense(req.params.id, data);
-      res.json(updated);
+
+      if (splitItems && Array.isArray(splitItems)) {
+        await storage.deleteExpenseItems(req.params.id);
+        const createdItems: any[] = [];
+        for (const item of splitItems) {
+          const parsedItem = expenseItemSchema.parse(item);
+          const created = await storage.createExpenseItem({
+            ...parsedItem,
+            expenseId: req.params.id,
+          });
+          createdItems.push(created);
+        }
+        return res.json({ ...updated, items: createdItems });
+      }
+
+      const expItems = await storage.getExpenseItems(req.params.id);
+      res.json({ ...updated, items: expItems });
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -96,6 +146,7 @@ export async function registerRoutes(
     }
   });
 
+  // ---- CATEGORIES ----
   app.get("/api/categories", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -103,11 +154,12 @@ export async function registerRoutes(
       if (cats.length === 0) {
         const defaults = [
           { name: "Food & Dining", icon: "utensils", color: "#22c55e", userId, isDefault: true },
-          { name: "Transportation", icon: "car", color: "#3b82f6", userId, isDefault: true },
-          { name: "Shopping", icon: "shopping-bag", color: "#f59e0b", userId, isDefault: true },
-          { name: "Entertainment", icon: "film", color: "#8b5cf6", userId, isDefault: true },
+          { name: "Household", icon: "home", color: "#3b82f6", userId, isDefault: true },
+          { name: "Transportation", icon: "car", color: "#f59e0b", userId, isDefault: true },
+          { name: "Shopping", icon: "shopping-bag", color: "#8b5cf6", userId, isDefault: true },
+          { name: "Entertainment", icon: "film", color: "#ec4899", userId, isDefault: true },
           { name: "Bills & Utilities", icon: "zap", color: "#ef4444", userId, isDefault: true },
-          { name: "Health", icon: "heart", color: "#ec4899", userId, isDefault: true },
+          { name: "Health", icon: "heart", color: "#06b6d4", userId, isDefault: true },
         ];
         for (const d of defaults) {
           await storage.createCategory(d);
@@ -170,6 +222,175 @@ export async function registerRoutes(
     }
   });
 
+  // ---- STORES ----
+  app.get("/api/stores", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      let storeList = await storage.getStores(userId);
+      if (storeList.length === 0) {
+        const defaults = [
+          { name: "COOP", userId, isDefault: true },
+          { name: "Migros", userId, isDefault: true },
+          { name: "Lidl", userId, isDefault: true },
+          { name: "Aldi", userId, isDefault: true },
+          { name: "Denner", userId, isDefault: true },
+          { name: "Spar", userId, isDefault: true },
+          { name: "Volg", userId, isDefault: true },
+        ];
+        for (const d of defaults) {
+          await storage.createStore(d);
+        }
+        storeList = await storage.getStores(userId);
+      }
+      res.json(storeList);
+    } catch (error) {
+      console.error("Error fetching stores:", error);
+      res.status(500).json({ message: "Failed to fetch stores" });
+    }
+  });
+
+  app.post("/api/stores", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = createStoreSchema.parse(req.body);
+      const store = await storage.createStore({ ...parsed, userId });
+      res.json(store);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating store:", error);
+      res.status(500).json({ message: "Failed to create store" });
+    }
+  });
+
+  app.patch("/api/stores/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getStore(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ message: "Store not found" });
+      }
+      const parsed = createStoreSchema.partial().parse(req.body);
+      const updated = await storage.updateStore(req.params.id, parsed);
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating store:", error);
+      res.status(500).json({ message: "Failed to update store" });
+    }
+  });
+
+  app.delete("/api/stores/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getStore(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ message: "Store not found" });
+      }
+      await storage.deleteStore(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting store:", error);
+      res.status(500).json({ message: "Failed to delete store" });
+    }
+  });
+
+  // ---- RECEIPT SCANNING ----
+  app.post("/api/receipts/scan", isAuthenticated, async (req: any, res) => {
+    try {
+      const { image } = req.body;
+      if (!image) {
+        return res.status(400).json({ message: "Image data (base64) is required" });
+      }
+
+      const userId = req.user.claims.sub;
+      const [cats, storeList] = await Promise.all([
+        storage.getCategories(userId),
+        storage.getStores(userId),
+      ]);
+
+      const categoryNames = cats.map(c => c.name).join(", ");
+      const storeNames = storeList.map(s => s.name).join(", ");
+
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You analyze receipt images and extract structured data. 
+Available categories: ${categoryNames}
+Available stores: ${storeNames}
+
+Return JSON with this exact structure:
+{
+  "store": "detected store name or null",
+  "total": "total amount as number",
+  "currency": "3-letter currency code like CHF, EUR etc",
+  "date": "date in YYYY-MM-DD format or null",
+  "items": [
+    { "description": "item description", "amount": "amount as number", "category": "best matching category name", "note": "optional note" }
+  ]
+}
+
+If you can identify individual items on the receipt, list them. If not, create a single item for the total.
+Match store names to the available stores list. Match categories to the available categories list.
+If the total doesn't match the sum of items, adjust accordingly.`,
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "image_url",
+                image_url: { url: `data:image/jpeg;base64,${image}` },
+              },
+              { type: "text", text: "Please analyze this receipt and extract the data." },
+            ],
+          },
+        ],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 2048,
+      });
+
+      const content = response.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(content);
+
+      const matchedStore = storeList.find(
+        s => s.name.toLowerCase() === (parsed.store || "").toLowerCase()
+      );
+      const matchedItems = (parsed.items || []).map((item: any) => {
+        const matchedCat = cats.find(
+          c => c.name.toLowerCase() === (item.category || "").toLowerCase()
+        );
+        return {
+          ...item,
+          categoryId: matchedCat?.id || null,
+          categoryName: matchedCat?.name || item.category,
+        };
+      });
+
+      res.json({
+        store: parsed.store,
+        storeId: matchedStore?.id || null,
+        total: parsed.total,
+        currency: parsed.currency || "CHF",
+        date: parsed.date,
+        items: matchedItems,
+      });
+    } catch (error) {
+      console.error("Error scanning receipt:", error);
+      res.status(500).json({ message: "Failed to scan receipt" });
+    }
+  });
+
+  // ---- SUBSCRIPTION ----
   app.get("/api/subscription", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -238,12 +459,13 @@ export async function registerRoutes(
     }
   });
 
+  // ---- PREFERENCES ----
   app.get("/api/preferences", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       let prefs = await storage.getPreferences(userId);
       if (!prefs) {
-        prefs = await storage.upsertPreferences(userId, { language: "en", defaultCurrency: "USD" });
+        prefs = await storage.upsertPreferences(userId, { language: "de", defaultCurrency: "CHF" });
       }
       res.json(prefs);
     } catch (error) {

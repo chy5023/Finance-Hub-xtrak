@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -33,35 +34,52 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { formatCurrency, CURRENCIES } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Receipt, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store } from "lucide-react";
 import { format } from "date-fns";
-import type { Expense, Category } from "@shared/schema";
+import type { Expense, Category, Store as StoreType, ExpenseItem } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+
+type ExpenseWithItems = Expense & { items?: ExpenseItem[] };
+
+interface SplitItem {
+  categoryId: string;
+  amount: string;
+  note: string;
+}
 
 export default function ExpensesPage() {
   const { t, currency } = useI18n();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [editExpense, setEditExpense] = useState<Expense | null>(null);
+  const [editExpense, setEditExpense] = useState<ExpenseWithItems | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [isScanning, setIsScanning] = useState(false);
 
   const [formData, setFormData] = useState({
     amount: "",
     currency: currency,
     description: "",
     categoryId: "",
+    storeId: "",
     date: format(new Date(), "yyyy-MM-dd"),
     notes: "",
   });
 
-  const { data: expenses = [], isLoading } = useQuery<Expense[]>({
+  const [splitItems, setSplitItems] = useState<SplitItem[]>([]);
+
+  const { data: expenses = [], isLoading } = useQuery<ExpenseWithItems[]>({
     queryKey: ["/api/expenses"],
   });
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
+  });
+
+  const { data: stores = [] } = useQuery<StoreType[]>({
+    queryKey: ["/api/stores"],
   });
 
   const createMutation = useMutation({
@@ -73,7 +91,7 @@ export default function ExpensesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
       setDialogOpen(false);
       resetForm();
-      toast({ title: t("expenses.save"), description: "Expense saved successfully" });
+      toast({ title: t("expenses.save") });
     },
     onError: (error: Error) => {
       if (isUnauthorizedError(error)) {
@@ -95,7 +113,7 @@ export default function ExpensesPage() {
       setDialogOpen(false);
       setEditExpense(null);
       resetForm();
-      toast({ title: t("expenses.save"), description: "Expense updated successfully" });
+      toast({ title: t("expenses.save") });
     },
     onError: (error: Error) => {
       if (isUnauthorizedError(error)) {
@@ -114,7 +132,7 @@ export default function ExpensesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
       setDeleteId(null);
-      toast({ title: t("expenses.delete"), description: "Expense deleted" });
+      toast({ title: t("expenses.delete") });
     },
     onError: (error: Error) => {
       if (isUnauthorizedError(error)) {
@@ -132,9 +150,11 @@ export default function ExpensesPage() {
       currency: currency,
       description: "",
       categoryId: "",
+      storeId: "",
       date: format(new Date(), "yyyy-MM-dd"),
       notes: "",
     });
+    setSplitItems([]);
   }
 
   function openAddDialog() {
@@ -143,25 +163,47 @@ export default function ExpensesPage() {
     setDialogOpen(true);
   }
 
-  function openEditDialog(expense: Expense) {
+  function openEditDialog(expense: ExpenseWithItems) {
     setEditExpense(expense);
     setFormData({
       amount: String(expense.amount),
       currency: expense.currency,
       description: expense.description,
       categoryId: expense.categoryId || "",
+      storeId: expense.storeId || "",
       date: format(new Date(expense.date), "yyyy-MM-dd"),
       notes: expense.notes || "",
     });
+    if (expense.items && expense.items.length > 0) {
+      setSplitItems(expense.items.map(item => ({
+        categoryId: item.categoryId || "",
+        amount: String(item.amount),
+        note: item.note || "",
+      })));
+    } else {
+      setSplitItems([]);
+    }
     setDialogOpen(true);
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const payload = {
-      ...formData,
+    const payload: any = {
+      amount: formData.amount,
+      currency: formData.currency,
+      description: formData.description,
       categoryId: formData.categoryId || null,
+      storeId: formData.storeId || null,
+      date: formData.date,
+      notes: formData.notes || null,
     };
+    if (splitItems.length > 0) {
+      payload.items = splitItems.map(si => ({
+        categoryId: si.categoryId || null,
+        amount: si.amount,
+        note: si.note || null,
+      }));
+    }
     if (editExpense) {
       updateMutation.mutate({ id: editExpense.id, data: payload });
     } else {
@@ -169,13 +211,73 @@ export default function ExpensesPage() {
     }
   }
 
+  function addSplitItem() {
+    setSplitItems(prev => [...prev, { categoryId: "", amount: "", note: "" }]);
+  }
+
+  function removeSplitItem(index: number) {
+    setSplitItems(prev => prev.filter((_, i) => i !== index));
+  }
+
+  function updateSplitItem(index: number, field: keyof SplitItem, value: string) {
+    setSplitItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
+  }
+
+  const splitTotal = splitItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  const totalAmount = parseFloat(formData.amount) || 0;
+  const remaining = totalAmount - splitTotal;
+
+  async function handleReceiptScan(file: File) {
+    setIsScanning(true);
+    try {
+      const reader = new FileReader();
+      const base64 = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => {
+          const result = reader.result as string;
+          const base64Data = result.split(",")[1];
+          resolve(base64Data);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const res = await apiRequest("POST", "/api/receipts/scan", { image: base64 });
+      const data = await res.json();
+
+      setFormData(prev => ({
+        ...prev,
+        amount: data.total ? String(data.total) : prev.amount,
+        currency: data.currency || prev.currency,
+        description: data.store || prev.description,
+        storeId: data.storeId || prev.storeId,
+        date: data.date || prev.date,
+      }));
+
+      if (data.items && data.items.length > 0) {
+        setSplitItems(data.items.map((item: any) => ({
+          categoryId: item.categoryId || "",
+          amount: String(item.amount || 0),
+          note: item.description || "",
+        })));
+      }
+
+      toast({ title: t("expenses.scanReceipt"), description: `${data.store || "Receipt"} - ${data.items?.length || 0} items` });
+    } catch (error: any) {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    } finally {
+      setIsScanning(false);
+    }
+  }
+
   const categoryMap = new Map(categories.map(c => [c.id, c]));
+  const storeMap = new Map(stores.map(s => [s.id, s]));
 
   const filteredExpenses = expenses
     .filter(e => {
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
-        if (!e.description.toLowerCase().includes(q)) return false;
+        const storeName = storeMap.get(e.storeId || "")?.name || "";
+        if (!e.description.toLowerCase().includes(q) && !storeName.toLowerCase().includes(q)) return false;
       }
       if (filterCategory !== "all" && e.categoryId !== filterCategory) return false;
       return true;
@@ -241,6 +343,8 @@ export default function ExpensesPage() {
         <div className="space-y-2">
           {filteredExpenses.map((expense) => {
             const cat = categoryMap.get(expense.categoryId || "");
+            const store = storeMap.get(expense.storeId || "");
+            const hasItems = expense.items && expense.items.length > 0;
             return (
               <Card key={expense.id} className="p-4 flex items-center justify-between gap-4" data-testid={`expense-row-${expense.id}`}>
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -249,8 +353,12 @@ export default function ExpensesPage() {
                     style={{ backgroundColor: cat?.color || "#888" }}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate">{expense.description}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-medium truncate">{expense.description}</p>
+                      {hasItems && <Badge variant="secondary">{expense.items!.length} items</Badge>}
+                    </div>
                     <p className="text-xs text-muted-foreground">
+                      {store && <><Store className="w-3 h-3 inline mr-1" />{store.name} · </>}
                       {cat?.name || "—"} · {format(new Date(expense.date), "MMM d, yyyy")} · {expense.currency}
                     </p>
                   </div>
@@ -273,14 +381,43 @@ export default function ExpensesPage() {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editExpense ? t("expenses.edit") : t("expenses.add")}</DialogTitle>
           </DialogHeader>
+
+          <div className="mb-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleReceiptScan(file);
+                e.target.value = "";
+              }}
+              data-testid="input-receipt-file"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isScanning}
+              data-testid="button-scan-receipt"
+            >
+              <Camera className="w-4 h-4" />
+              {isScanning ? t("expenses.scanning") : t("expenses.scanReceipt")}
+            </Button>
+            <p className="text-xs text-muted-foreground mt-1 text-center">{t("expenses.scanHint")}</p>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>{t("expenses.amount")}</Label>
+                <Label>{t("expenses.totalAmount")}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -308,6 +445,7 @@ export default function ExpensesPage() {
                 </Select>
               </div>
             </div>
+
             <div className="space-y-2">
               <Label>{t("expenses.description")}</Label>
               <Input
@@ -318,31 +456,49 @@ export default function ExpensesPage() {
                 data-testid="input-expense-description"
               />
             </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>{t("expenses.category")}</Label>
-                <Select value={formData.categoryId} onValueChange={(v) => setFormData(p => ({ ...p, categoryId: v }))}>
-                  <SelectTrigger data-testid="select-expense-category">
-                    <SelectValue placeholder={t("expenses.category")} />
+                <Label>{t("expenses.store")}</Label>
+                <Select value={formData.storeId} onValueChange={(v) => setFormData(p => ({ ...p, storeId: v === "none" ? "" : v }))}>
+                  <SelectTrigger data-testid="select-expense-store">
+                    <SelectValue placeholder={t("common.selectStore")} />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="none">{t("common.none")}</SelectItem>
+                    {stores.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>{t("expenses.category")}</Label>
+                <Select value={formData.categoryId} onValueChange={(v) => setFormData(p => ({ ...p, categoryId: v === "none" ? "" : v }))}>
+                  <SelectTrigger data-testid="select-expense-category">
+                    <SelectValue placeholder={t("common.selectCategory")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("common.none")}</SelectItem>
                     {categories.map((c) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>{t("expenses.date")}</Label>
-                <Input
-                  type="date"
-                  value={formData.date}
-                  onChange={(e) => setFormData(p => ({ ...p, date: e.target.value }))}
-                  required
-                  data-testid="input-expense-date"
-                />
-              </div>
             </div>
+
+            <div className="space-y-2">
+              <Label>{t("expenses.date")}</Label>
+              <Input
+                type="date"
+                value={formData.date}
+                onChange={(e) => setFormData(p => ({ ...p, date: e.target.value }))}
+                required
+                data-testid="input-expense-date"
+              />
+            </div>
+
             <div className="space-y-2">
               <Label>{t("expenses.notes")}</Label>
               <Textarea
@@ -353,6 +509,74 @@ export default function ExpensesPage() {
                 data-testid="input-expense-notes"
               />
             </div>
+
+            <div className="border-t pt-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <Label className="text-sm font-semibold">{t("expenses.splitItems")}</Label>
+                <Button type="button" variant="outline" size="sm" onClick={addSplitItem} data-testid="button-add-split">
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  {t("expenses.addSplit")}
+                </Button>
+              </div>
+
+              {splitItems.length > 0 && (
+                <div className="space-y-3">
+                  {splitItems.map((item, idx) => (
+                    <div key={idx} className="flex items-start gap-2 p-3 rounded-md bg-muted/50">
+                      <div className="flex-1 space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <Select value={item.categoryId} onValueChange={(v) => updateSplitItem(idx, "categoryId", v === "none" ? "" : v)}>
+                            <SelectTrigger data-testid={`select-split-category-${idx}`}>
+                              <SelectValue placeholder={t("common.selectCategory")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{t("common.none")}</SelectItem>
+                              {categories.map((c) => (
+                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder={t("expenses.amount")}
+                            value={item.amount}
+                            onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
+                            data-testid={`input-split-amount-${idx}`}
+                          />
+                        </div>
+                        <Input
+                          placeholder={t("expenses.note")}
+                          value={item.note}
+                          onChange={(e) => updateSplitItem(idx, "note", e.target.value)}
+                          data-testid={`input-split-note-${idx}`}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => removeSplitItem(idx)}
+                        data-testid={`button-remove-split-${idx}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+
+                  {totalAmount > 0 && (
+                    <div className="flex items-center justify-between text-sm px-1">
+                      <span className="text-muted-foreground">{t("expenses.remaining")}</span>
+                      <span className={remaining < 0 ? "text-destructive font-medium" : "font-medium"}>
+                        {formatCurrency(remaining, formData.currency)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel-expense">
                 {t("expenses.cancel")}

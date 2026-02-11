@@ -1,9 +1,11 @@
 import {
   type Category, type InsertCategory,
+  type Store, type InsertStore,
   type Expense, type InsertExpense,
+  type ExpenseItem, type InsertExpenseItem,
   type Subscription, type InsertSubscription,
   type UserPreferences, type InsertUserPreferences,
-  categories, expenses, subscriptions, userPreferences,
+  categories, stores, expenses, expenseItems, subscriptions, userPreferences,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -15,11 +17,21 @@ export interface IStorage {
   updateCategory(id: string, data: Partial<InsertCategory>): Promise<Category | undefined>;
   deleteCategory(id: string): Promise<void>;
 
+  getStores(userId: string): Promise<Store[]>;
+  getStore(id: string): Promise<Store | undefined>;
+  createStore(data: InsertStore): Promise<Store>;
+  updateStore(id: string, data: Partial<InsertStore>): Promise<Store | undefined>;
+  deleteStore(id: string): Promise<void>;
+
   getExpenses(userId: string): Promise<Expense[]>;
   getExpense(id: string): Promise<Expense | undefined>;
   createExpense(data: InsertExpense): Promise<Expense>;
   updateExpense(id: string, data: Partial<InsertExpense>): Promise<Expense | undefined>;
   deleteExpense(id: string): Promise<void>;
+
+  getExpenseItems(expenseId: string): Promise<ExpenseItem[]>;
+  createExpenseItem(data: InsertExpenseItem): Promise<ExpenseItem>;
+  deleteExpenseItems(expenseId: string): Promise<void>;
 
   getSubscription(userId: string): Promise<Subscription | undefined>;
   createSubscription(data: InsertSubscription): Promise<Subscription>;
@@ -53,6 +65,29 @@ export class DatabaseStorage implements IStorage {
     await db.delete(categories).where(eq(categories.id, id));
   }
 
+  async getStores(userId: string): Promise<Store[]> {
+    return db.select().from(stores).where(eq(stores.userId, userId));
+  }
+
+  async getStore(id: string): Promise<Store | undefined> {
+    const [store] = await db.select().from(stores).where(eq(stores.id, id));
+    return store;
+  }
+
+  async createStore(data: InsertStore): Promise<Store> {
+    const [store] = await db.insert(stores).values(data).returning();
+    return store;
+  }
+
+  async updateStore(id: string, data: Partial<InsertStore>): Promise<Store | undefined> {
+    const [store] = await db.update(stores).set(data).where(eq(stores.id, id)).returning();
+    return store;
+  }
+
+  async deleteStore(id: string): Promise<void> {
+    await db.delete(stores).where(eq(stores.id, id));
+  }
+
   async getExpenses(userId: string): Promise<Expense[]> {
     return db.select().from(expenses).where(eq(expenses.userId, userId)).orderBy(desc(expenses.date));
   }
@@ -73,7 +108,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteExpense(id: string): Promise<void> {
+    await db.delete(expenseItems).where(eq(expenseItems.expenseId, id));
     await db.delete(expenses).where(eq(expenses.id, id));
+  }
+
+  async getExpenseItems(expenseId: string): Promise<ExpenseItem[]> {
+    return db.select().from(expenseItems).where(eq(expenseItems.expenseId, expenseId));
+  }
+
+  async createExpenseItem(data: InsertExpenseItem): Promise<ExpenseItem> {
+    const [item] = await db.insert(expenseItems).values(data).returning();
+    return item;
+  }
+
+  async deleteExpenseItems(expenseId: string): Promise<void> {
+    await db.delete(expenseItems).where(eq(expenseItems.expenseId, expenseId));
   }
 
   async getSubscription(userId: string): Promise<Subscription | undefined> {
