@@ -13,6 +13,7 @@ import {
   ScanLine,
   Split,
   ArrowRight,
+  Users,
 } from "lucide-react";
 
 const helpSections = [
@@ -24,6 +25,7 @@ const helpSections = [
   { titleKey: "help.categories", descKey: "help.categoriesDesc", icon: FolderOpen, link: "/categories" },
   { titleKey: "help.stores", descKey: "help.storesDesc", icon: Store, link: "/stores" },
   { titleKey: "help.settings", descKey: "help.settingsDesc", icon: Settings, link: "/settings" },
+  { titleKey: "help.householdMembers.title", descKey: "help.householdMembers.desc", icon: Users, link: "/settings" },
   { titleKey: "help.subscription", descKey: "help.subscriptionDesc", icon: CreditCard, link: "/subscription" },
   { titleKey: "help.sharing", descKey: "help.sharingDesc", icon: QrCode, link: "/share" },
   { titleKey: "help.feedbackHelp", descKey: "help.feedbackHelpDesc", icon: MessageSquare, link: "/feedback" },

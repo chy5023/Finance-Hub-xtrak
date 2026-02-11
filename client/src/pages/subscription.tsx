@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
@@ -6,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Check, Clock, AlertTriangle, CreditCard, Sparkles, Settings } from "lucide-react";
+import { Check, Clock, AlertTriangle, CreditCard, Sparkles, Settings, User, Users, Home } from "lucide-react";
 import type { Subscription } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 
@@ -19,6 +20,8 @@ interface StripePrice {
   currency: string;
   recurring: { interval: string; trial_period_days?: number };
 }
+
+type AccountType = "single" | "couple" | "family";
 
 export default function SubscriptionPage() {
   const { t } = useI18n();
@@ -36,8 +39,32 @@ export default function SubscriptionPage() {
     queryKey: ["/api/stripe/prices"],
   });
 
+  const [selectedAccountType, setSelectedAccountType] = useState<AccountType | null>(null);
+
+  const activeAccountType: AccountType = (subscription?.accountType as AccountType) || "single";
+  const displayAccountType = selectedAccountType ?? activeAccountType;
+
+  const accountTypeMutation = useMutation({
+    mutationFn: async (accountType: AccountType) => {
+      const res = await apiRequest("PATCH", "/api/subscription/account-type", { accountType });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/household-members"] });
+      setSelectedAccountType(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: async (priceId: string) => {
+      if (selectedAccountType && selectedAccountType !== activeAccountType) {
+        await apiRequest("PATCH", "/api/subscription/account-type", { accountType: selectedAccountType });
+        queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
+      }
       const res = await apiRequest("POST", "/api/stripe/checkout", { priceId });
       return res.json();
     },
@@ -88,8 +115,20 @@ export default function SubscriptionPage() {
   const now = new Date();
   const daysLeft = trialEndDate ? Math.max(0, Math.ceil((trialEndDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
 
-  const monthlyPrice = prices?.find(p => p.recurring?.interval === "month");
-  const yearlyPrice = prices?.find(p => p.recurring?.interval === "year");
+  const getPricesForType = (accountType: AccountType) => {
+    if (!prices) return { monthly: null, yearly: null };
+    const monthly = prices.find(p =>
+      p.recurring?.interval === "month" &&
+      (p.product_metadata?.accountType || "single") === accountType
+    );
+    const yearly = prices.find(p =>
+      p.recurring?.interval === "year" &&
+      (p.product_metadata?.accountType || "single") === accountType
+    );
+    return { monthly, yearly };
+  };
+
+  const currentPrices = getPricesForType(displayAccountType);
 
   const formatPrice = (amount: number, currency: string) => {
     return `${currency.toUpperCase()} ${(amount / 100).toFixed(2)}`;
@@ -101,6 +140,12 @@ export default function SubscriptionPage() {
     t("subscription.feature3"),
     t("subscription.feature4"),
     t("subscription.feature5"),
+  ];
+
+  const accountTypes: { type: AccountType; icon: typeof User; label: string; desc: string }[] = [
+    { type: "single", icon: User, label: t("household.single"), desc: t("household.singleDesc") },
+    { type: "couple", icon: Users, label: t("household.couple"), desc: t("household.coupleDesc") },
+    { type: "family", icon: Home, label: t("household.family"), desc: t("household.familyDesc") },
   ];
 
   return (
@@ -179,7 +224,12 @@ export default function SubscriptionPage() {
             </div>
             <div className="space-y-1 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-semibold">{subscription?.plan === "monthly" ? t("subscription.monthly") : t("subscription.yearly")}</h3>
+                <h3 className="font-semibold">
+                  {subscription?.plan === "monthly" ? t("subscription.monthly") : t("subscription.yearly")}
+                  {" - "}
+                  {activeAccountType === "single" ? t("household.single") :
+                   activeAccountType === "couple" ? t("household.couple") : t("household.family")}
+                </h3>
                 <Badge variant="default">{t("subscription.active")}</Badge>
               </div>
               <p className="text-sm text-muted-foreground">
@@ -201,12 +251,58 @@ export default function SubscriptionPage() {
         </Card>
       )}
 
+      <div>
+        <h2 className="text-lg font-semibold mb-3" data-testid="text-account-type-label">{t("subscription.accountTypeLabel")}</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {accountTypes.map(({ type, icon: Icon, label, desc }) => (
+            <Card
+              key={type}
+              className={`p-4 cursor-pointer transition-colors ${
+                displayAccountType === type ? "border-primary bg-primary/5" : ""
+              } hover-elevate`}
+              onClick={() => setSelectedAccountType(type)}
+              data-testid={`card-account-type-${type}`}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`flex items-center justify-center w-10 h-10 rounded-md flex-shrink-0 ${
+                  displayAccountType === type ? "bg-primary/10" : "bg-muted"
+                }`}>
+                  <Icon className={`w-5 h-5 ${displayAccountType === type ? "text-primary" : "text-muted-foreground"}`} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-medium">{label}</p>
+                    {activeAccountType === type && isSubscribed && (
+                      <Badge variant="secondary" className="text-xs">{t("subscription.currentPlan")}</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{desc}</p>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+        {selectedAccountType && selectedAccountType !== activeAccountType && !isSubscribed && (
+          <div className="mt-2 flex justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => accountTypeMutation.mutate(selectedAccountType)}
+              disabled={accountTypeMutation.isPending}
+              data-testid="button-save-account-type"
+            >
+              {accountTypeMutation.isPending ? t("common.loading") : t("subscription.selectPlan")}
+            </Button>
+          </div>
+        )}
+      </div>
+
       <div className="grid md:grid-cols-2 gap-4">
-        <Card className={`p-6 space-y-4 ${subscription?.plan === "monthly" && isSubscribed ? "border-primary" : ""}`}>
+        <Card className={`p-6 space-y-4 ${subscription?.plan === "monthly" && isSubscribed && displayAccountType === activeAccountType ? "border-primary" : ""}`}>
           <div className="space-y-1">
             <h3 className="font-semibold text-lg">{t("subscription.monthly")}</h3>
-            <p className="text-3xl font-bold">
-              {monthlyPrice ? formatPrice(monthlyPrice.unit_amount, monthlyPrice.currency) : t("subscription.monthlyPrice")}
+            <p className="text-3xl font-bold" data-testid="text-monthly-price">
+              {currentPrices.monthly ? formatPrice(currentPrices.monthly.unit_amount, currentPrices.monthly.currency) : "---"}
             </p>
             <p className="text-xs text-muted-foreground">{t("subscription.perMonth")}</p>
           </div>
@@ -217,28 +313,34 @@ export default function SubscriptionPage() {
                 <span>{f}</span>
               </li>
             ))}
+            {displayAccountType !== "single" && (
+              <li className="flex items-center gap-2 text-sm">
+                <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                <span>{displayAccountType === "couple" ? t("subscription.couplePlanDesc") : t("subscription.familyPlanDesc")}</span>
+              </li>
+            )}
           </ul>
           <Button
             className="w-full gap-2"
-            onClick={() => monthlyPrice && checkoutMutation.mutate(monthlyPrice.price_id)}
-            disabled={checkoutMutation.isPending || !monthlyPrice || (isSubscribed && subscription?.plan === "monthly")}
+            onClick={() => currentPrices.monthly && checkoutMutation.mutate(currentPrices.monthly.price_id)}
+            disabled={checkoutMutation.isPending || !currentPrices.monthly || (isSubscribed && subscription?.plan === "monthly" && displayAccountType === activeAccountType)}
             data-testid="button-subscribe-monthly"
           >
             <CreditCard className="w-4 h-4" />
-            {isSubscribed && subscription?.plan === "monthly"
+            {isSubscribed && subscription?.plan === "monthly" && displayAccountType === activeAccountType
               ? t("subscription.active")
               : t("subscription.subscribe")}
           </Button>
         </Card>
 
-        <Card className={`p-6 space-y-4 ${subscription?.plan === "yearly" && isSubscribed ? "border-primary" : ""}`}>
+        <Card className={`p-6 space-y-4 ${subscription?.plan === "yearly" && isSubscribed && displayAccountType === activeAccountType ? "border-primary" : ""}`}>
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold text-lg">{t("subscription.yearly")}</h3>
               <Badge variant="secondary">{t("subscription.save30")}</Badge>
             </div>
-            <p className="text-3xl font-bold">
-              {yearlyPrice ? formatPrice(yearlyPrice.unit_amount, yearlyPrice.currency) : t("subscription.yearlyPrice")}
+            <p className="text-3xl font-bold" data-testid="text-yearly-price">
+              {currentPrices.yearly ? formatPrice(currentPrices.yearly.unit_amount, currentPrices.yearly.currency) : "---"}
             </p>
             <p className="text-xs text-muted-foreground">{t("subscription.perYear")}</p>
           </div>
@@ -249,22 +351,28 @@ export default function SubscriptionPage() {
                 <span>{f}</span>
               </li>
             ))}
+            {displayAccountType !== "single" && (
+              <li className="flex items-center gap-2 text-sm">
+                <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                <span>{displayAccountType === "couple" ? t("subscription.couplePlanDesc") : t("subscription.familyPlanDesc")}</span>
+              </li>
+            )}
           </ul>
           <Button
             className="w-full gap-2"
-            onClick={() => yearlyPrice && checkoutMutation.mutate(yearlyPrice.price_id)}
-            disabled={checkoutMutation.isPending || !yearlyPrice || (isSubscribed && subscription?.plan === "yearly")}
+            onClick={() => currentPrices.yearly && checkoutMutation.mutate(currentPrices.yearly.price_id)}
+            disabled={checkoutMutation.isPending || !currentPrices.yearly || (isSubscribed && subscription?.plan === "yearly" && displayAccountType === activeAccountType)}
             data-testid="button-subscribe-yearly"
           >
             <CreditCard className="w-4 h-4" />
-            {isSubscribed && subscription?.plan === "yearly"
+            {isSubscribed && subscription?.plan === "yearly" && displayAccountType === activeAccountType
               ? t("subscription.active")
               : t("subscription.subscribe")}
           </Button>
         </Card>
       </div>
 
-      {monthlyPrice?.recurring?.trial_period_days && !isSubscribed && (
+      {currentPrices.monthly?.recurring?.trial_period_days && !isSubscribed && (
         <p className="text-xs text-center text-muted-foreground" data-testid="text-trial-info">
           {t("subscription.trialIncluded")}
         </p>

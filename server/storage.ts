@@ -1,12 +1,13 @@
 import {
   type Category, type InsertCategory,
   type Store, type InsertStore,
+  type HouseholdMember, type InsertHouseholdMember,
   type Expense, type InsertExpense,
   type ExpenseItem, type InsertExpenseItem,
   type Subscription, type InsertSubscription,
   type UserPreferences, type InsertUserPreferences,
   type Feedback, type InsertFeedback,
-  categories, stores, expenses, expenseItems, subscriptions, userPreferences, feedback,
+  categories, stores, householdMembers, expenses, expenseItems, subscriptions, userPreferences, feedback,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -23,6 +24,12 @@ export interface IStorage {
   createStore(data: InsertStore): Promise<Store>;
   updateStore(id: string, data: Partial<InsertStore>): Promise<Store | undefined>;
   deleteStore(id: string): Promise<void>;
+
+  getHouseholdMembers(userId: string): Promise<HouseholdMember[]>;
+  getHouseholdMember(id: string): Promise<HouseholdMember | undefined>;
+  createHouseholdMember(data: InsertHouseholdMember): Promise<HouseholdMember>;
+  updateHouseholdMember(id: string, data: Partial<InsertHouseholdMember>): Promise<HouseholdMember | undefined>;
+  deleteHouseholdMember(id: string): Promise<void>;
 
   getExpenses(userId: string): Promise<Expense[]>;
   getExpense(id: string): Promise<Expense | undefined>;
@@ -90,6 +97,29 @@ export class DatabaseStorage implements IStorage {
 
   async deleteStore(id: string): Promise<void> {
     await db.delete(stores).where(eq(stores.id, id));
+  }
+
+  async getHouseholdMembers(userId: string): Promise<HouseholdMember[]> {
+    return db.select().from(householdMembers).where(eq(householdMembers.userId, userId));
+  }
+
+  async getHouseholdMember(id: string): Promise<HouseholdMember | undefined> {
+    const [member] = await db.select().from(householdMembers).where(eq(householdMembers.id, id));
+    return member;
+  }
+
+  async createHouseholdMember(data: InsertHouseholdMember): Promise<HouseholdMember> {
+    const [member] = await db.insert(householdMembers).values(data).returning();
+    return member;
+  }
+
+  async updateHouseholdMember(id: string, data: Partial<InsertHouseholdMember>): Promise<HouseholdMember | undefined> {
+    const [member] = await db.update(householdMembers).set(data).where(eq(householdMembers.id, id)).returning();
+    return member;
+  }
+
+  async deleteHouseholdMember(id: string): Promise<void> {
+    await db.delete(householdMembers).where(eq(householdMembers.id, id));
   }
 
   async getExpenses(userId: string): Promise<Expense[]> {

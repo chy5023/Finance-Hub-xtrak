@@ -1,7 +1,7 @@
 # ExpenseTrack - Smart Expense Tracking App
 
 ## Overview
-A full-stack expense tracking application with receipt scanning, multi-language support (German, French, Italian, English, Spanish), multi-currency support (CHF, EUR, GBP, USD, AUD), store management, expense splitting across categories, and subscription model with Stripe payments, 7-day free trial.
+A full-stack expense tracking application with receipt scanning, multi-language support (German, French, Italian, English, Spanish), multi-currency support (CHF, EUR, GBP, USD, AUD), store management, expense splitting across categories, household/family plans (single, couple, family), and subscription model with Stripe payments, 7-day free trial.
 
 ## Tech Stack
 - **Frontend**: React + TypeScript + Vite + Tailwind CSS + shadcn/ui
@@ -14,7 +14,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - **State**: TanStack React Query
 
 ## Architecture
-- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, subscriptions, preferences, feedback)
+- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, householdMembers, subscriptions, preferences, feedback)
 - `shared/models/auth.ts` - Auth-related schemas (users with stripeCustomerId, sessions)
 - `server/routes.ts` - All API endpoints with auth middleware
 - `server/storage.ts` - Database storage layer (DatabaseStorage)
@@ -30,7 +30,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 
 ## Stripe Integration
 - Products/prices stored in Stripe, synced to `stripe` schema via stripe-replit-sync
-- Two subscription products: Monthly (CHF 2.99) and Yearly (CHF 24.99) with 7-day free trial
+- Six subscription products: Single Monthly/Yearly (CHF 2.99/24.99), Couple Monthly/Yearly (CHF 4.49/39.99), Family Monthly/Yearly (CHF 5.99/49.99), all with 7-day free trial
 - Webhook route registered BEFORE express.json() in server/index.ts
 - Users table has `stripe_customer_id` column for linking to Stripe customers
 - Subscription status derived from Stripe subscriptions, cached in local `subscriptions` table
@@ -46,7 +46,8 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - Default categories: Food & Dining, Household, Transportation, Shopping, Entertainment, Energy & Telecom, Health
 - Dashboard with spending charts (pie chart by category)
 - Settings for language and currency preferences
-- Subscription system with Stripe payments: 7-day free trial, monthly (CHF 2.99) and yearly (CHF 24.99) plans
+- Household/family plans: Single (1 person), Couple (2 adults), Family (2 adults + up to 3 children under 18)
+- Subscription system with Stripe: 7-day free trial, tiered pricing (Single CHF 2.99/24.99, Couple CHF 4.49/39.99, Family CHF 5.99/49.99)
 - Multi-language: German (default), French, Italian, English, Spanish
 - Browser language auto-detection on first visit (falls back to German)
 - QR code sharing: generate/download QR code to share the app link for mobile access
@@ -63,6 +64,8 @@ All protected by isAuthenticated middleware:
 - GET/POST /api/stores - List/Create stores (auto-creates default Swiss/European stores)
 - PATCH/DELETE /api/stores/:id - Update/Delete store
 - POST /api/receipts/scan - Scan receipt image (base64) with AI, returns store/items/categories
+- GET/POST/PATCH/DELETE /api/household-members - CRUD for household members (partner, children)
+- PATCH /api/subscription/account-type - Update account type (single/couple/family)
 - GET /api/subscription - Get subscription (auto-creates trial, syncs with Stripe)
 - GET /api/stripe/prices - Get available Stripe prices from synced database
 - GET /api/stripe/publishable-key - Get Stripe publishable key for frontend
@@ -77,7 +80,7 @@ All protected by isAuthenticated middleware:
 - `/expenses` - Expense list with add/edit/delete, receipt scanning, expense splitting
 - `/categories` - Category management
 - `/stores` - Store management
-- `/settings` - Language and currency preferences
+- `/settings` - Language, currency preferences, and household member management
 - `/subscription` - Subscription plans with Stripe Checkout
 - `/share` - QR code sharing page for mobile access
 - `/feedback` - Feedback, feature requests, and support messages

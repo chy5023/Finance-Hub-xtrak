@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { insertExpenseSchema, insertCategorySchema } from "@shared/schema";
+import { insertExpenseSchema, insertCategorySchema, insertHouseholdMemberSchema } from "@shared/schema";
 import { z } from "zod";
 import OpenAI from "openai";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -70,6 +70,18 @@ export async function registerRoutes(
       const userId = req.user.claims.sub;
       const { items: splitItems, ...expenseData } = req.body;
       const parsed = createExpenseSchema.parse(expenseData);
+
+      if (parsed.memberId) {
+        const sub = await storage.getSubscription(userId);
+        if (!sub || sub.accountType === "single") {
+          return res.status(400).json({ message: "Single accounts cannot assign expenses to members" });
+        }
+        const member = await storage.getHouseholdMember(parsed.memberId);
+        if (!member || member.userId !== userId) {
+          return res.status(400).json({ message: "Invalid household member" });
+        }
+      }
+
       const expense = await storage.createExpense({
         ...parsed,
         userId,
@@ -107,6 +119,18 @@ export async function registerRoutes(
       }
       const { items: splitItems, ...expenseData } = req.body;
       const parsed = updateExpenseSchema.parse(expenseData);
+
+      if (parsed.memberId) {
+        const sub = await storage.getSubscription(userId);
+        if (!sub || sub.accountType === "single") {
+          return res.status(400).json({ message: "Single accounts cannot assign expenses to members" });
+        }
+        const member = await storage.getHouseholdMember(parsed.memberId);
+        if (!member || member.userId !== userId) {
+          return res.status(400).json({ message: "Invalid household member" });
+        }
+      }
+
       const data: any = { ...parsed };
       if (data.date) data.date = new Date(data.date);
       const updated = await storage.updateExpense(req.params.id, data);
@@ -300,6 +324,155 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting store:", error);
       res.status(500).json({ message: "Failed to delete store" });
+    }
+  });
+
+  // ---- HOUSEHOLD MEMBERS ----
+  const createMemberSchema = z.object({
+    name: z.string().min(1).max(100),
+    role: z.enum(["partner", "child"]),
+    birthDate: z.string().nullable().optional(),
+  });
+
+  app.get("/api/household-members", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const members = await storage.getHouseholdMembers(userId);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching household members:", error);
+      res.status(500).json({ message: "Failed to fetch household members" });
+    }
+  });
+
+  app.post("/api/household-members", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = createMemberSchema.parse(req.body);
+
+      const sub = await storage.getSubscription(userId);
+      const accountType = sub?.accountType || "single";
+      if (accountType === "single") {
+        return res.status(400).json({ message: "Single accounts cannot add household members" });
+      }
+
+      const existing = await storage.getHouseholdMembers(userId);
+      const partners = existing.filter(m => m.role === "partner");
+      const children = existing.filter(m => m.role === "child");
+
+      if (parsed.role === "partner" && partners.length >= 1) {
+        return res.status(400).json({ message: "Maximum 1 partner allowed" });
+      }
+      if (parsed.role === "child") {
+        if (accountType === "couple") {
+          return res.status(400).json({ message: "Couple accounts cannot add children. Upgrade to Family plan." });
+        }
+        if (children.length >= 3) {
+          return res.status(400).json({ message: "Maximum 3 children allowed" });
+        }
+        if (parsed.birthDate) {
+          const birth = new Date(parsed.birthDate);
+          const age = (Date.now() - birth.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+          if (age >= 18) {
+            return res.status(400).json({ message: "Children must be under 18 years old" });
+          }
+        }
+      }
+
+      const member = await storage.createHouseholdMember({
+        userId,
+        name: parsed.name,
+        role: parsed.role,
+        birthDate: parsed.birthDate ? new Date(parsed.birthDate) : null,
+      });
+      res.json(member);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating household member:", error);
+      res.status(500).json({ message: "Failed to create household member" });
+    }
+  });
+
+  app.patch("/api/household-members/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getHouseholdMember(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ message: "Member not found" });
+      }
+      const parsed = createMemberSchema.partial().parse(req.body);
+      const data: any = { ...parsed };
+      if (data.birthDate) data.birthDate = new Date(data.birthDate);
+
+      if (parsed.role === "child" && parsed.birthDate) {
+        const birth = new Date(parsed.birthDate);
+        const age = (Date.now() - birth.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+        if (age >= 18) {
+          return res.status(400).json({ message: "Children must be under 18 years old" });
+        }
+      }
+
+      const updated = await storage.updateHouseholdMember(req.params.id, data);
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating household member:", error);
+      res.status(500).json({ message: "Failed to update household member" });
+    }
+  });
+
+  app.delete("/api/household-members/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const existing = await storage.getHouseholdMember(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ message: "Member not found" });
+      }
+      await storage.deleteHouseholdMember(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting household member:", error);
+      res.status(500).json({ message: "Failed to delete household member" });
+    }
+  });
+
+  // ---- ACCOUNT TYPE ----
+  app.patch("/api/subscription/account-type", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { accountType } = z.object({ accountType: z.enum(["single", "couple", "family"]) }).parse(req.body);
+
+      let sub = await storage.getSubscription(userId);
+      if (!sub) {
+        return res.status(404).json({ message: "No subscription found" });
+      }
+
+      if (accountType === "single" || accountType === "couple") {
+        const members = await storage.getHouseholdMembers(userId);
+        const children = members.filter(m => m.role === "child");
+        if (accountType === "single") {
+          for (const m of members) {
+            await storage.deleteHouseholdMember(m.id);
+          }
+        } else if (accountType === "couple") {
+          for (const c of children) {
+            await storage.deleteHouseholdMember(c.id);
+          }
+        }
+      }
+
+      sub = (await storage.updateSubscription(userId, { accountType }))!;
+      res.json(sub);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating account type:", error);
+      res.status(500).json({ message: "Failed to update account type" });
     }
   });
 

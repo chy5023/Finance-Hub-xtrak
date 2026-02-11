@@ -1,54 +1,85 @@
 import { getUncachableStripeClient } from '../server/stripeClient';
 
+interface ProductConfig {
+  name: string;
+  description: string;
+  metadata: Record<string, string>;
+  prices: Array<{
+    amount: number;
+    currency: string;
+    interval: 'month' | 'year';
+    trialDays: number;
+  }>;
+}
+
+const products: ProductConfig[] = [
+  {
+    name: 'ExpenseTrack Monthly',
+    description: 'Monthly subscription to ExpenseTrack - Smart Expense Tracking (Single)',
+    metadata: { plan: 'monthly', accountType: 'single', app: 'expensetrack' },
+    prices: [{ amount: 299, currency: 'chf', interval: 'month', trialDays: 7 }],
+  },
+  {
+    name: 'ExpenseTrack Yearly',
+    description: 'Yearly subscription to ExpenseTrack - Smart Expense Tracking (Single, save 30%)',
+    metadata: { plan: 'yearly', accountType: 'single', app: 'expensetrack' },
+    prices: [{ amount: 2499, currency: 'chf', interval: 'year', trialDays: 7 }],
+  },
+  {
+    name: 'ExpenseTrack Couple Monthly',
+    description: 'Monthly subscription to ExpenseTrack - Couple Plan (2 adults)',
+    metadata: { plan: 'monthly', accountType: 'couple', app: 'expensetrack' },
+    prices: [{ amount: 449, currency: 'chf', interval: 'month', trialDays: 7 }],
+  },
+  {
+    name: 'ExpenseTrack Couple Yearly',
+    description: 'Yearly subscription to ExpenseTrack - Couple Plan (2 adults, save 26%)',
+    metadata: { plan: 'yearly', accountType: 'couple', app: 'expensetrack' },
+    prices: [{ amount: 3999, currency: 'chf', interval: 'year', trialDays: 7 }],
+  },
+  {
+    name: 'ExpenseTrack Family Monthly',
+    description: 'Monthly subscription to ExpenseTrack - Family Plan (2 adults + up to 3 children)',
+    metadata: { plan: 'monthly', accountType: 'family', app: 'expensetrack' },
+    prices: [{ amount: 599, currency: 'chf', interval: 'month', trialDays: 7 }],
+  },
+  {
+    name: 'ExpenseTrack Family Yearly',
+    description: 'Yearly subscription to ExpenseTrack - Family Plan (2 adults + up to 3 children, save 30%)',
+    metadata: { plan: 'yearly', accountType: 'family', app: 'expensetrack' },
+    prices: [{ amount: 4999, currency: 'chf', interval: 'year', trialDays: 7 }],
+  },
+];
+
 async function seedProducts() {
   const stripe = await getUncachableStripeClient();
 
-  const monthlySearch = await stripe.products.search({ query: "name:'ExpenseTrack Monthly'" });
-  if (monthlySearch.data.length > 0) {
-    const p = monthlySearch.data[0];
-    const prices = await stripe.prices.list({ product: p.id, active: true });
-    console.log(`Monthly already exists: ${p.id}`);
-    for (const pr of prices.data) {
-      console.log(`  Price: ${pr.id} - ${pr.unit_amount! / 100} ${pr.currency.toUpperCase()} / ${pr.recurring?.interval}`);
+  for (const product of products) {
+    const search = await stripe.products.search({ query: `name:'${product.name}'` });
+    if (search.data.length > 0) {
+      const p = search.data[0];
+      const prices = await stripe.prices.list({ product: p.id, active: true });
+      console.log(`${product.name} already exists: ${p.id}`);
+      for (const pr of prices.data) {
+        console.log(`  Price: ${pr.id} - ${pr.unit_amount! / 100} ${pr.currency.toUpperCase()} / ${pr.recurring?.interval}`);
+      }
+    } else {
+      console.log(`Creating ${product.name}...`);
+      const created = await stripe.products.create({
+        name: product.name,
+        description: product.description,
+        metadata: product.metadata,
+      });
+      for (const price of product.prices) {
+        const createdPrice = await stripe.prices.create({
+          product: created.id,
+          unit_amount: price.amount,
+          currency: price.currency,
+          recurring: { interval: price.interval, trial_period_days: price.trialDays },
+        });
+        console.log(`Created ${product.name}: ${created.id}, Price: ${createdPrice.id}`);
+      }
     }
-  } else {
-    console.log('Creating ExpenseTrack Monthly product...');
-    const monthlyProduct = await stripe.products.create({
-      name: 'ExpenseTrack Monthly',
-      description: 'Monthly subscription to ExpenseTrack - Smart Expense Tracking',
-      metadata: { plan: 'monthly', app: 'expensetrack' },
-    });
-    const monthlyPrice = await stripe.prices.create({
-      product: monthlyProduct.id,
-      unit_amount: 299,
-      currency: 'chf',
-      recurring: { interval: 'month', trial_period_days: 7 },
-    });
-    console.log(`Created Monthly: ${monthlyProduct.id}, Price: ${monthlyPrice.id}`);
-  }
-
-  const yearlySearch = await stripe.products.search({ query: "name:'ExpenseTrack Yearly'" });
-  if (yearlySearch.data.length > 0) {
-    const p = yearlySearch.data[0];
-    const prices = await stripe.prices.list({ product: p.id, active: true });
-    console.log(`Yearly already exists: ${p.id}`);
-    for (const pr of prices.data) {
-      console.log(`  Price: ${pr.id} - ${pr.unit_amount! / 100} ${pr.currency.toUpperCase()} / ${pr.recurring?.interval}`);
-    }
-  } else {
-    console.log('Creating ExpenseTrack Yearly product...');
-    const yearlyProduct = await stripe.products.create({
-      name: 'ExpenseTrack Yearly',
-      description: 'Yearly subscription to ExpenseTrack - Smart Expense Tracking (save 30%)',
-      metadata: { plan: 'yearly', app: 'expensetrack' },
-    });
-    const yearlyPrice = await stripe.prices.create({
-      product: yearlyProduct.id,
-      unit_amount: 2499,
-      currency: 'chf',
-      recurring: { interval: 'year', trial_period_days: 7 },
-    });
-    console.log(`Created Yearly: ${yearlyProduct.id}, Price: ${yearlyPrice.id}`);
   }
 
   console.log('Seed complete!');

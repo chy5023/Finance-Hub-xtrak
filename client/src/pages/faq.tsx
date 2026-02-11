@@ -13,6 +13,8 @@ import { CreditCard, MessageSquare } from "lucide-react";
 const faqItems = [
   { questionKey: "faq.trialQuestion", answerKey: "faq.trialAnswer" },
   { questionKey: "faq.plansQuestion", answerKey: "faq.plansAnswer" },
+  { questionKey: "faq.householdPlans.q", answerKey: "faq.householdPlans.a" },
+  { questionKey: "faq.householdManage.q", answerKey: "faq.householdManage.a" },
   { questionKey: "faq.autoRenewalQuestion", answerKey: "faq.autoRenewalAnswer" },
   { questionKey: "faq.cancelQuestion", answerKey: "faq.cancelAnswer" },
   { questionKey: "faq.cancelYearlyQuestion", answerKey: "faq.cancelYearlyAnswer" },

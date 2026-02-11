@@ -36,7 +36,7 @@ import { formatCurrency, CURRENCIES, getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store } from "lucide-react";
 import { format } from "date-fns";
-import type { Expense, Category, Store as StoreType, ExpenseItem } from "@shared/schema";
+import type { Expense, Category, Store as StoreType, ExpenseItem, Subscription, HouseholdMember } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 
 type ExpenseWithItems = Expense & { items?: ExpenseItem[] };
@@ -64,6 +64,7 @@ export default function ExpensesPage() {
     description: "",
     categoryId: "",
     storeId: "",
+    memberId: "",
     date: format(new Date(), "yyyy-MM-dd"),
     notes: "",
   });
@@ -81,6 +82,17 @@ export default function ExpensesPage() {
   const { data: stores = [] } = useQuery<StoreType[]>({
     queryKey: ["/api/stores"],
   });
+
+  const { data: subscription } = useQuery<Subscription>({
+    queryKey: ["/api/subscription"],
+  });
+
+  const { data: members = [] } = useQuery<HouseholdMember[]>({
+    queryKey: ["/api/household-members"],
+  });
+
+  const accountType = (subscription?.accountType as string) || "single";
+  const showMemberSelect = accountType !== "single" && members.length > 0;
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -151,6 +163,7 @@ export default function ExpensesPage() {
       description: "",
       categoryId: "",
       storeId: "",
+      memberId: "",
       date: format(new Date(), "yyyy-MM-dd"),
       notes: "",
     });
@@ -171,6 +184,7 @@ export default function ExpensesPage() {
       description: expense.description,
       categoryId: expense.categoryId || "",
       storeId: expense.storeId || "",
+      memberId: expense.memberId || "",
       date: format(new Date(expense.date), "yyyy-MM-dd"),
       notes: expense.notes || "",
     });
@@ -194,6 +208,7 @@ export default function ExpensesPage() {
       description: formData.description,
       categoryId: formData.categoryId || null,
       storeId: formData.storeId || null,
+      memberId: formData.memberId || null,
       date: formData.date,
       notes: formData.notes || null,
     };
@@ -271,6 +286,7 @@ export default function ExpensesPage() {
 
   const categoryMap = new Map(categories.map(c => [c.id, c]));
   const storeMap = new Map(stores.map(s => [s.id, s]));
+  const memberMap = new Map(members.map(m => [m.id, m]));
 
   const filteredExpenses = expenses
     .filter(e => {
@@ -344,6 +360,7 @@ export default function ExpensesPage() {
           {filteredExpenses.map((expense) => {
             const cat = categoryMap.get(expense.categoryId || "");
             const store = storeMap.get(expense.storeId || "");
+            const member = memberMap.get(expense.memberId || "");
             const hasItems = expense.items && expense.items.length > 0;
             return (
               <Card key={expense.id} className="p-4 flex items-center justify-between gap-4" data-testid={`expense-row-${expense.id}`}>
@@ -355,6 +372,7 @@ export default function ExpensesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-medium truncate">{expense.description}</p>
+                      {member && <Badge variant="secondary">{member.name}</Badge>}
                       {hasItems && <Badge variant="secondary">{expense.items!.length} items</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -487,6 +505,25 @@ export default function ExpensesPage() {
                 </Select>
               </div>
             </div>
+
+            {showMemberSelect && (
+              <div className="space-y-2">
+                <Label>{t("expenses.member")}</Label>
+                <Select value={formData.memberId || "owner"} onValueChange={(v) => setFormData(p => ({ ...p, memberId: v === "owner" ? "" : v }))}>
+                  <SelectTrigger data-testid="select-expense-member">
+                    <SelectValue placeholder={t("expenses.member")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="owner">{t("settings.profile")}</SelectItem>
+                    {members.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name} ({m.role === "partner" ? t("household.partner") : t("household.child")})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>{t("expenses.date")}</Label>

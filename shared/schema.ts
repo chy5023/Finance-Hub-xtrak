@@ -22,9 +22,18 @@ export const stores = pgTable("stores", {
   isDefault: boolean("is_default").notNull().default(false),
 });
 
+export const householdMembers = pgTable("household_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  role: varchar("role", { length: 20 }).notNull(),
+  birthDate: timestamp("birth_date"),
+});
+
 export const expenses = pgTable("expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
+  memberId: varchar("member_id"),
   storeId: varchar("store_id"),
   categoryId: varchar("category_id"),
   amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
@@ -46,6 +55,7 @@ export const subscriptions = pgTable("subscriptions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().unique(),
   plan: varchar("plan", { length: 20 }).notNull().default("trial"),
+  accountType: varchar("account_type", { length: 20 }).notNull().default("single"),
   status: varchar("status", { length: 20 }).notNull().default("active"),
   trialStartDate: timestamp("trial_start_date").notNull().defaultNow(),
   trialEndDate: timestamp("trial_end_date"),
@@ -72,6 +82,9 @@ export const feedback = pgTable("feedback", {
 
 export const insertCategorySchema = createInsertSchema(categories).omit({ id: true });
 export const insertStoreSchema = createInsertSchema(stores).omit({ id: true });
+export const insertHouseholdMemberSchema = createInsertSchema(householdMembers).omit({ id: true }).extend({
+  birthDate: z.string().or(z.date()).nullable().optional().transform(val => val ? (typeof val === "string" ? new Date(val) : val) : null),
+});
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true }).extend({
   amount: z.string().or(z.number()).transform(val => String(val)),
   date: z.string().or(z.date()).transform(val => typeof val === "string" ? new Date(val) : val),
@@ -87,6 +100,8 @@ export type Category = typeof categories.$inferSelect;
 export type InsertCategory = z.infer<typeof insertCategorySchema>;
 export type Store = typeof stores.$inferSelect;
 export type InsertStore = z.infer<typeof insertStoreSchema>;
+export type HouseholdMember = typeof householdMembers.$inferSelect;
+export type InsertHouseholdMember = z.infer<typeof insertHouseholdMemberSchema>;
 export type Expense = typeof expenses.$inferSelect;
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 export type ExpenseItem = typeof expenseItems.$inferSelect;
