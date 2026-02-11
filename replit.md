@@ -81,6 +81,8 @@ All protected by isAuthenticated middleware:
 - `/subscription` - Subscription plans with Stripe Checkout
 - `/share` - QR code sharing page for mobile access
 - `/feedback` - Feedback, feature requests, and support messages
+- `/help` - Help page with app navigation guide and feature descriptions
+- `/faq` - FAQ page with subscription, billing, auto-renewal, and cancellation policies
 
 ## Running
 - `npm run dev` starts Express + Vite on port 5000

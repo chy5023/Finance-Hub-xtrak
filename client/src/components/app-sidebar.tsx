@@ -1,4 +1,4 @@
-import { LayoutDashboard, Receipt, FolderOpen, Settings, CreditCard, LogOut, Store, QrCode, MessageSquare } from "lucide-react";
+import { LayoutDashboard, Receipt, FolderOpen, Settings, CreditCard, LogOut, Store, QrCode, MessageSquare, HelpCircle, CircleHelp } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useI18n } from "@/lib/i18n-context";
@@ -29,6 +29,8 @@ export function AppSidebar() {
     { title: t("nav.subscription"), url: "/subscription", icon: CreditCard },
     { title: t("nav.share"), url: "/share", icon: QrCode },
     { title: t("nav.feedback"), url: "/feedback", icon: MessageSquare },
+    { title: t("nav.help"), url: "/help", icon: HelpCircle },
+    { title: t("nav.faq"), url: "/faq", icon: CircleHelp },
     { title: t("nav.settings"), url: "/settings", icon: Settings },
   ];
 
