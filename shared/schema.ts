@@ -9,6 +9,7 @@ export const categories = pgTable("categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
   name: text("name").notNull(),
+  parentId: varchar("parent_id"),
   icon: text("icon").notNull().default("receipt"),
   color: text("color").notNull().default("#22c55e"),
   isDefault: boolean("is_default").notNull().default(false),
