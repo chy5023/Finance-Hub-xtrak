@@ -41,10 +41,11 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - Expense CRUD with multi-currency support (CHF, EUR, GBP, USD, AUD)
 - Expense splitting: split single receipts into multiple line items across different categories
 - Receipt scanning: upload receipt photo, AI detects store and suggests category splits
-- Store management: pre-populated Swiss/European stores (COOP, Migros, Lidl, Aldi, Denner, Spar, Volg)
-- Category management with color coding and translated default category names
-- Default categories: Food & Dining, Household, Transportation, Shopping, Entertainment, Energy & Telecom, Health
-- Dashboard with spending charts (pie chart by category)
+- Store management: pre-populated Swiss/European stores + online retailers (COOP, Migros, Lidl, Aldi, Denner, Spar, Volg, Amazon, Digitec, Galaxus, Zalando, IKEA, H&M, Apple Store, Mediamarkt, Manor, Interdiscount)
+- Category management with color coding, translated default category names, and sub-categories (one level deep)
+- Default categories: Food & Dining (Groceries, Restaurants), Household, Transportation (Private, Public), Shopping (Clothing, Electronics), Entertainment, Energy & Telecom, Health (Pharmacy, Doctor)
+- Sub-categories: categories can have one level of sub-categories; expenses with sub-categories roll up to parent in dashboard charts; renaming categories preserves historical data (linked by ID)
+- Dashboard with spending charts (pie chart by parent category, sub-categories aggregated)
 - Settings for language and currency preferences
 - Household/family plans: Single (1 person), Couple (2 adults), Family (2 adults + up to 3 children under 18)
 - Subscription system with Stripe: 7-day free trial, tiered pricing (Single CHF 2.99/24.99, Couple CHF 4.49/39.99, Family CHF 5.99/49.99)

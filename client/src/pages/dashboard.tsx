@@ -48,7 +48,11 @@ export default function DashboardPage() {
   const categoryMap = new Map(categories.map(c => [c.id, c]));
   const categoryTotals = new Map<string, number>();
   monthExpenses.forEach(e => {
-    const catId = e.categoryId || "uncategorized";
+    let catId = e.categoryId || "uncategorized";
+    const cat = categoryMap.get(catId);
+    if (cat?.parentId) {
+      catId = cat.parentId;
+    }
     categoryTotals.set(catId, (categoryTotals.get(catId) || 0) + parseFloat(String(e.amount)));
   });
 

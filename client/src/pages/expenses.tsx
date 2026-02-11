@@ -288,6 +288,29 @@ export default function ExpensesPage() {
   const storeMap = new Map(stores.map(s => [s.id, s]));
   const memberMap = new Map(members.map(m => [m.id, m]));
 
+  const parentCats = categories.filter(c => !c.parentId);
+  const getChildCats = (pid: string) => categories.filter(c => c.parentId === pid);
+
+  function renderCategoryOptions() {
+    const items: JSX.Element[] = [];
+    for (const parent of parentCats) {
+      const children = getChildCats(parent.id);
+      items.push(
+        <SelectItem key={parent.id} value={parent.id}>
+          {getCategoryDisplayName(parent.name, parent.isDefault, language)}
+        </SelectItem>
+      );
+      for (const child of children) {
+        items.push(
+          <SelectItem key={child.id} value={child.id}>
+            {"  \u2514 " + getCategoryDisplayName(child.name, child.isDefault, language)}
+          </SelectItem>
+        );
+      }
+    }
+    return items;
+  }
+
   const filteredExpenses = expenses
     .filter(e => {
       if (searchQuery) {
@@ -295,7 +318,12 @@ export default function ExpensesPage() {
         const storeName = storeMap.get(e.storeId || "")?.name || "";
         if (!e.description.toLowerCase().includes(q) && !storeName.toLowerCase().includes(q)) return false;
       }
-      if (filterCategory !== "all" && e.categoryId !== filterCategory) return false;
+      if (filterCategory !== "all") {
+        if (e.categoryId !== filterCategory) {
+          const expCat = categoryMap.get(e.categoryId || "");
+          if (!expCat || expCat.parentId !== filterCategory) return false;
+        }
+      }
       return true;
     })
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -343,9 +371,7 @@ export default function ExpensesPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("common.all")}</SelectItem>
-            {categories.map((cat) => (
-              <SelectItem key={cat.id} value={cat.id}>{getCategoryDisplayName(cat.name, cat.isDefault, language)}</SelectItem>
-            ))}
+            {renderCategoryOptions()}
           </SelectContent>
         </Select>
       </div>
@@ -498,9 +524,7 @@ export default function ExpensesPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">{t("common.none")}</SelectItem>
-                    {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{getCategoryDisplayName(c.name, c.isDefault, language)}</SelectItem>
-                    ))}
+                    {renderCategoryOptions()}
                   </SelectContent>
                 </Select>
               </div>
@@ -568,9 +592,7 @@ export default function ExpensesPage() {
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">{t("common.none")}</SelectItem>
-                              {categories.map((c) => (
-                                <SelectItem key={c.id} value={c.id}>{getCategoryDisplayName(c.name, c.isDefault, language)}</SelectItem>
-                              ))}
+                              {renderCategoryOptions()}
                             </SelectContent>
                           </Select>
                           <Input

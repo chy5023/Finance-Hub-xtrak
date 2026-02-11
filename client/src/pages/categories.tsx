@@ -25,13 +25,14 @@ import {
 import { useI18n } from "@/lib/i18n-context";
 import { getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, FolderOpen } from "lucide-react";
+import { Plus, Pencil, Trash2, FolderOpen, ChevronRight } from "lucide-react";
 import type { Category } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 
 const PRESET_COLORS = [
   "#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6",
   "#06b6d4", "#ec4899", "#f97316", "#14b8a6", "#6366f1",
+  "#16a34a", "#d97706", "#7c3aed", "#0891b2",
 ];
 
 export default function CategoriesPage() {
@@ -40,11 +41,15 @@ export default function CategoriesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editCat, setEditCat] = useState<Category | null>(null);
+  const [parentIdForNew, setParentIdForNew] = useState<string | null>(null);
   const [formData, setFormData] = useState({ name: "", icon: "receipt", color: "#22c55e" });
 
   const { data: categories = [], isLoading } = useQuery<Category[]>({
     queryKey: ["/api/categories"],
   });
+
+  const parentCategories = categories.filter(c => !c.parentId);
+  const getChildren = (parentId: string) => categories.filter(c => c.parentId === parentId);
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -107,17 +112,25 @@ export default function CategoriesPage() {
 
   function resetForm() {
     setFormData({ name: "", icon: "receipt", color: "#22c55e" });
+    setParentIdForNew(null);
   }
 
-  function openAdd() {
+  function openAdd(parentId?: string) {
     setEditCat(null);
-    resetForm();
+    if (parentId) {
+      const parent = categories.find(c => c.id === parentId);
+      setFormData({ name: "", icon: parent?.icon || "receipt", color: parent?.color || "#22c55e" });
+      setParentIdForNew(parentId);
+    } else {
+      resetForm();
+    }
     setDialogOpen(true);
   }
 
   function openEdit(cat: Category) {
     setEditCat(cat);
     setFormData({ name: cat.name, icon: cat.icon, color: cat.color });
+    setParentIdForNew(cat.parentId || null);
     setDialogOpen(true);
   }
 
@@ -126,7 +139,7 @@ export default function CategoriesPage() {
     if (editCat) {
       updateMutation.mutate({ id: editCat.id, data: formData });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate({ ...formData, parentId: parentIdForNew || null });
     }
   }
 
@@ -136,8 +149,8 @@ export default function CategoriesPage() {
     return (
       <div className="p-4 sm:p-6 space-y-6">
         <h1 className="text-2xl font-serif font-bold">{t("categories.title")}</h1>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map(i => <Skeleton key={i} className="h-20" />)}
+        <div className="space-y-4">
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-24" />)}
         </div>
       </div>
     );
@@ -147,7 +160,7 @@ export default function CategoriesPage() {
     <div className="p-4 sm:p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-categories-title">{t("categories.title")}</h1>
-        <Button onClick={openAdd} className="gap-2" data-testid="button-add-category">
+        <Button onClick={() => openAdd()} className="gap-2" data-testid="button-add-category">
           <Plus className="w-4 h-4" />
           {t("categories.add")}
         </Button>
@@ -159,37 +172,108 @@ export default function CategoriesPage() {
           <p className="font-medium text-muted-foreground">{t("categories.noCategories")}</p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {categories.map((cat) => (
-            <Card key={cat.id} className="p-4 flex items-center justify-between gap-3" data-testid={`category-item-${cat.id}`}>
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-4 h-4 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <span className="text-sm font-medium truncate">{getCategoryDisplayName(cat.name, cat.isDefault, language)}</span>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <Button size="icon" variant="ghost" onClick={() => openEdit(cat)} data-testid={`button-edit-cat-${cat.id}`}>
-                  <Pencil className="w-3.5 h-3.5" />
-                </Button>
-                {!cat.isDefault && (
-                  <Button size="icon" variant="ghost" onClick={() => setDeleteId(cat.id)} data-testid={`button-delete-cat-${cat.id}`}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
+        <div className="space-y-3">
+          {parentCategories.map((cat) => {
+            const children = getChildren(cat.id);
+            return (
+              <Card key={cat.id} className="overflow-visible" data-testid={`category-item-${cat.id}`}>
+                <div className="p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-4 h-4 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: cat.color }}
+                    />
+                    <span className="text-sm font-medium truncate">
+                      {getCategoryDisplayName(cat.name, cat.isDefault, language)}
+                    </span>
+                    {children.length > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        ({children.length})
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => openAdd(cat.id)}
+                      title={t("categories.addSub")}
+                      data-testid={`button-add-sub-${cat.id}`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => openEdit(cat)} data-testid={`button-edit-cat-${cat.id}`}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    {!cat.isDefault && (
+                      <Button size="icon" variant="ghost" onClick={() => setDeleteId(cat.id)} data-testid={`button-delete-cat-${cat.id}`}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {children.length > 0 && (
+                  <div className="border-t px-4 py-2 space-y-1">
+                    {children.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="flex items-center justify-between gap-3 py-1.5 pl-4"
+                        data-testid={`category-item-${sub.id}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                          <div
+                            className="w-3 h-3 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: sub.color }}
+                          />
+                          <span className="text-sm truncate">
+                            {getCategoryDisplayName(sub.name, sub.isDefault, language)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(sub)} data-testid={`button-edit-cat-${sub.id}`}>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          {!sub.isDefault && (
+                            <Button size="icon" variant="ghost" onClick={() => setDeleteId(sub.id)} data-testid={`button-delete-cat-${sub.id}`}>
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{editCat ? t("categories.edit") : t("categories.add")}</DialogTitle>
+            <DialogTitle>
+              {editCat
+                ? t("categories.edit")
+                : parentIdForNew
+                  ? t("categories.addSub")
+                  : t("categories.add")}
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {parentIdForNew && !editCat && (
+              <div className="text-sm text-muted-foreground">
+                {t("categories.parentCategory")}:{" "}
+                <span className="font-medium text-foreground">
+                  {getCategoryDisplayName(
+                    categories.find(c => c.id === parentIdForNew)?.name || "",
+                    categories.find(c => c.id === parentIdForNew)?.isDefault || false,
+                    language
+                  )}
+                </span>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>{t("categories.name")}</Label>
               <Input

@@ -16,6 +16,7 @@ const updateExpenseSchema = createExpenseSchema.partial();
 
 const createCategorySchema = z.object({
   name: z.string().min(1).max(100),
+  parentId: z.string().nullable().optional(),
   icon: z.string().default("receipt"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#22c55e"),
 });
@@ -181,7 +182,7 @@ export async function registerRoutes(
       const userId = req.user.claims.sub;
       let cats = await storage.getCategories(userId);
       if (cats.length === 0) {
-        const defaults = [
+        const parentDefaults = [
           { name: "Food & Dining", icon: "utensils", color: "#22c55e", userId, isDefault: true },
           { name: "Household", icon: "home", color: "#3b82f6", userId, isDefault: true },
           { name: "Transportation", icon: "car", color: "#f59e0b", userId, isDefault: true },
@@ -190,7 +191,22 @@ export async function registerRoutes(
           { name: "Energy & Telecom", icon: "zap", color: "#ef4444", userId, isDefault: true },
           { name: "Health", icon: "heart", color: "#06b6d4", userId, isDefault: true },
         ];
-        for (const d of defaults) {
+        const parentMap: Record<string, string> = {};
+        for (const d of parentDefaults) {
+          const created = await storage.createCategory(d);
+          parentMap[d.name] = created.id;
+        }
+        const subDefaults = [
+          { name: "Groceries", parentId: parentMap["Food & Dining"], icon: "utensils", color: "#22c55e", userId, isDefault: true },
+          { name: "Restaurants", parentId: parentMap["Food & Dining"], icon: "utensils", color: "#16a34a", userId, isDefault: true },
+          { name: "Private Transport", parentId: parentMap["Transportation"], icon: "car", color: "#f59e0b", userId, isDefault: true },
+          { name: "Public Transport", parentId: parentMap["Transportation"], icon: "car", color: "#d97706", userId, isDefault: true },
+          { name: "Clothing", parentId: parentMap["Shopping"], icon: "shopping-bag", color: "#8b5cf6", userId, isDefault: true },
+          { name: "Electronics", parentId: parentMap["Shopping"], icon: "shopping-bag", color: "#7c3aed", userId, isDefault: true },
+          { name: "Pharmacy", parentId: parentMap["Health"], icon: "heart", color: "#06b6d4", userId, isDefault: true },
+          { name: "Doctor", parentId: parentMap["Health"], icon: "heart", color: "#0891b2", userId, isDefault: true },
+        ];
+        for (const d of subDefaults) {
           await storage.createCategory(d);
         }
         cats = await storage.getCategories(userId);
@@ -206,6 +222,17 @@ export async function registerRoutes(
     try {
       const userId = req.user.claims.sub;
       const parsed = createCategorySchema.parse(req.body);
+
+      if (parsed.parentId) {
+        const parent = await storage.getCategory(parsed.parentId);
+        if (!parent || parent.userId !== userId) {
+          return res.status(400).json({ message: "Invalid parent category" });
+        }
+        if (parent.parentId) {
+          return res.status(400).json({ message: "Sub-categories cannot have their own sub-categories" });
+        }
+      }
+
       const cat = await storage.createCategory({ ...parsed, userId });
       res.json(cat);
     } catch (error: any) {
@@ -243,6 +270,11 @@ export async function registerRoutes(
       if (!existing || existing.userId !== userId) {
         return res.status(404).json({ message: "Category not found" });
       }
+      const allCats = await storage.getCategories(userId);
+      const children = allCats.filter(c => c.parentId === req.params.id);
+      for (const child of children) {
+        await storage.deleteCategory(child.id);
+      }
       await storage.deleteCategory(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -265,6 +297,16 @@ export async function registerRoutes(
           { name: "Denner", userId, isDefault: true },
           { name: "Spar", userId, isDefault: true },
           { name: "Volg", userId, isDefault: true },
+          { name: "Amazon", userId, isDefault: true },
+          { name: "Digitec", userId, isDefault: true },
+          { name: "Galaxus", userId, isDefault: true },
+          { name: "Zalando", userId, isDefault: true },
+          { name: "IKEA", userId, isDefault: true },
+          { name: "H&M", userId, isDefault: true },
+          { name: "Apple Store", userId, isDefault: true },
+          { name: "Mediamarkt", userId, isDefault: true },
+          { name: "Manor", userId, isDefault: true },
+          { name: "Interdiscount", userId, isDefault: true },
         ];
         for (const d of defaults) {
           await storage.createStore(d);
