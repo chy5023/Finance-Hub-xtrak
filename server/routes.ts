@@ -761,6 +761,80 @@ If the total doesn't match the sum of items, adjust accordingly.`,
     }
   });
 
+  // ---- REFERRAL CODES ----
+  app.get("/api/referral/my-code", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      let rc = await storage.getReferralCode(userId);
+      if (!rc) {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 8; i++) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        rc = await storage.createReferralCode(userId, code);
+      }
+      const referrals = await storage.getReferralsByReferrer(userId);
+      res.json({ code: rc.code, referrals });
+    } catch (error) {
+      console.error("Error fetching referral code:", error);
+      res.status(500).json({ message: "Failed to fetch referral code" });
+    }
+  });
+
+  app.post("/api/referral/apply", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { code } = z.object({ code: z.string().min(1).max(12) }).parse(req.body);
+
+      const existing = await storage.getReferralByReferred(userId);
+      if (existing) {
+        return res.status(400).json({ message: "You have already used a referral code" });
+      }
+
+      const rc = await storage.getReferralCodeByCode(code.toUpperCase());
+      if (!rc) {
+        return res.status(404).json({ message: "Invalid referral code" });
+      }
+
+      if (rc.userId === userId) {
+        return res.status(400).json({ message: "You cannot use your own referral code" });
+      }
+
+      const referral = await storage.createReferral({
+        referrerUserId: rc.userId,
+        referredUserId: userId,
+        code: rc.code,
+      });
+
+      let sub = await storage.getSubscription(userId);
+      if (sub && sub.plan === "trial" && sub.status === "active") {
+        const trialEnd = new Date();
+        trialEnd.setDate(trialEnd.getDate() + 30);
+        await storage.updateSubscription(userId, { trialEndDate: trialEnd });
+      }
+
+      res.json({ message: "Referral code applied successfully", referral });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error applying referral code:", error);
+      res.status(500).json({ message: "Failed to apply referral code" });
+    }
+  });
+
+  app.get("/api/referral/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const applied = await storage.getReferralByReferred(userId);
+      res.json({ applied: applied || null });
+    } catch (error) {
+      console.error("Error fetching referral status:", error);
+      res.status(500).json({ message: "Failed to fetch referral status" });
+    }
+  });
+
   // ---- PREFERENCES ----
   app.get("/api/preferences", isAuthenticated, async (req: any, res) => {
     try {

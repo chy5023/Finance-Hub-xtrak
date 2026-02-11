@@ -5,9 +5,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Check, Clock, AlertTriangle, CreditCard, Sparkles, Settings, User, Users, Home } from "lucide-react";
+import { Check, Clock, AlertTriangle, CreditCard, Sparkles, Settings, User, Users, Home, Gift } from "lucide-react";
 import type { Subscription } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 
@@ -40,6 +41,27 @@ export default function SubscriptionPage() {
   });
 
   const [selectedAccountType, setSelectedAccountType] = useState<AccountType | null>(null);
+  const [referralCode, setReferralCode] = useState("");
+
+  const { data: referralStatus } = useQuery<{ applied: { code: string } | null }>({
+    queryKey: ["/api/referral/status"],
+  });
+
+  const applyReferralMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await apiRequest("POST", "/api/referral/apply", { code });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/referral/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
+      setReferralCode("");
+      toast({ title: t("referral.applied"), description: t("referral.appliedDesc") });
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
 
   const activeAccountType: AccountType = (subscription?.accountType as AccountType) || "single";
   const displayAccountType = selectedAccountType ?? activeAccountType;
@@ -246,6 +268,50 @@ export default function SubscriptionPage() {
                 <Settings className="w-4 h-4" />
                 {t("subscription.manage")}
               </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {(isTrialActive || isTrialExpired) && !referralStatus?.applied && (
+        <Card className="p-5">
+          <div className="flex items-start gap-4">
+            <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 flex-shrink-0">
+              <Gift className="w-5 h-5 text-primary" />
+            </div>
+            <div className="space-y-2 flex-1">
+              <h3 className="font-semibold">{t("referral.enterCode")}</h3>
+              <div className="flex gap-2">
+                <Input
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  placeholder={t("referral.enterCodePlaceholder")}
+                  className="flex-1 font-mono tracking-wider"
+                  maxLength={12}
+                  data-testid="input-apply-referral-code"
+                />
+                <Button
+                  onClick={() => applyReferralMutation.mutate(referralCode)}
+                  disabled={!referralCode.trim() || applyReferralMutation.isPending}
+                  data-testid="button-apply-referral"
+                >
+                  {applyReferralMutation.isPending ? t("common.loading") : t("referral.apply")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {referralStatus?.applied && (
+        <Card className="p-5 border-primary/30 bg-primary/5">
+          <div className="flex items-start gap-4">
+            <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 flex-shrink-0">
+              <Gift className="w-5 h-5 text-primary" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold">{t("referral.applied")}</h3>
+              <p className="text-sm text-muted-foreground">{t("referral.appliedDesc")}</p>
             </div>
           </div>
         </Card>

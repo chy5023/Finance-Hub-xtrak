@@ -14,7 +14,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - **State**: TanStack React Query
 
 ## Architecture
-- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, householdMembers, subscriptions, preferences, feedback)
+- `shared/schema.ts` - All data models (users, expenses, expenseItems, categories, stores, householdMembers, subscriptions, preferences, feedback, referralCodes, referrals)
 - `shared/models/auth.ts` - Auth-related schemas (users with stripeCustomerId, sessions)
 - `server/routes.ts` - All API endpoints with auth middleware
 - `server/storage.ts` - Database storage layer (DatabaseStorage)
@@ -53,6 +53,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - Browser language auto-detection on first visit (falls back to German)
 - QR code sharing: generate/download QR code to share the app link for mobile access
 - Default currency: CHF
+- Referral program: unique referral code per user, new users enter code for 30-day extended trial (instead of 7), referrer earns credit when referred user stays subscribed 3+ months
 - Dark mode support
 - Responsive design
 
@@ -75,6 +76,9 @@ All protected by isAuthenticated middleware:
 - POST /api/stripe/webhook - Stripe webhook endpoint (raw body, before express.json)
 - GET/PUT /api/preferences - Get/Update user preferences
 - GET/POST /api/feedback - List/Submit user feedback (feature requests, feedback, support)
+- GET /api/referral/my-code - Get/generate user's referral code and list of referrals
+- POST /api/referral/apply - Apply a referral code (extends trial to 30 days)
+- GET /api/referral/status - Check if user has already applied a referral code
 
 ## Pages
 - `/` - Dashboard with stats and charts
@@ -83,7 +87,7 @@ All protected by isAuthenticated middleware:
 - `/stores` - Store management
 - `/settings` - Language, currency preferences, and household member management
 - `/subscription` - Subscription plans with Stripe Checkout
-- `/share` - QR code sharing page for mobile access
+- `/share` - QR code sharing page for mobile access, referral code display and sharing
 - `/feedback` - Feedback, feature requests, and support messages
 - `/help` - Help page with app navigation guide and feature descriptions
 - `/faq` - FAQ page with subscription, billing, auto-renewal, and cancellation policies

@@ -7,7 +7,9 @@ import {
   type Subscription, type InsertSubscription,
   type UserPreferences, type InsertUserPreferences,
   type Feedback, type InsertFeedback,
+  type ReferralCode, type Referral,
   categories, stores, householdMembers, expenses, expenseItems, subscriptions, userPreferences, feedback,
+  referralCodes, referrals,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -50,6 +52,14 @@ export interface IStorage {
 
   getFeedback(userId: string): Promise<Feedback[]>;
   createFeedback(data: InsertFeedback): Promise<Feedback>;
+
+  getReferralCode(userId: string): Promise<ReferralCode | undefined>;
+  getReferralCodeByCode(code: string): Promise<ReferralCode | undefined>;
+  createReferralCode(userId: string, code: string): Promise<ReferralCode>;
+  getReferralsByReferrer(userId: string): Promise<Referral[]>;
+  getReferralByReferred(userId: string): Promise<Referral | undefined>;
+  createReferral(data: { referrerUserId: string; referredUserId: string; code: string }): Promise<Referral>;
+  updateReferral(id: string, data: Partial<{ status: string; rewardGranted: boolean }>): Promise<Referral | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -198,6 +208,40 @@ export class DatabaseStorage implements IStorage {
   async createFeedback(data: InsertFeedback): Promise<Feedback> {
     const [fb] = await db.insert(feedback).values(data).returning();
     return fb;
+  }
+
+  async getReferralCode(userId: string): Promise<ReferralCode | undefined> {
+    const [rc] = await db.select().from(referralCodes).where(eq(referralCodes.userId, userId));
+    return rc;
+  }
+
+  async getReferralCodeByCode(code: string): Promise<ReferralCode | undefined> {
+    const [rc] = await db.select().from(referralCodes).where(eq(referralCodes.code, code));
+    return rc;
+  }
+
+  async createReferralCode(userId: string, code: string): Promise<ReferralCode> {
+    const [rc] = await db.insert(referralCodes).values({ userId, code }).returning();
+    return rc;
+  }
+
+  async getReferralsByReferrer(userId: string): Promise<Referral[]> {
+    return db.select().from(referrals).where(eq(referrals.referrerUserId, userId)).orderBy(desc(referrals.createdAt));
+  }
+
+  async getReferralByReferred(userId: string): Promise<Referral | undefined> {
+    const [ref] = await db.select().from(referrals).where(eq(referrals.referredUserId, userId));
+    return ref;
+  }
+
+  async createReferral(data: { referrerUserId: string; referredUserId: string; code: string }): Promise<Referral> {
+    const [ref] = await db.insert(referrals).values(data).returning();
+    return ref;
+  }
+
+  async updateReferral(id: string, data: Partial<{ status: string; rewardGranted: boolean }>): Promise<Referral | undefined> {
+    const [ref] = await db.update(referrals).set(data).where(eq(referrals.id, id)).returning();
+    return ref;
   }
 }
 

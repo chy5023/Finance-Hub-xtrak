@@ -22,6 +22,9 @@ const faqItems = [
   { questionKey: "faq.dataQuestion", answerKey: "faq.dataAnswer" },
   { questionKey: "faq.currencyQuestion", answerKey: "faq.currencyAnswer" },
   { questionKey: "faq.languageQuestion", answerKey: "faq.languageAnswer" },
+  { questionKey: "faq.dataStorageQuestion", answerKey: "faq.dataStorageAnswer" },
+  { questionKey: "faq.securityQuestion", answerKey: "faq.securityAnswer" },
+  { questionKey: "faq.referralQuestion", answerKey: "faq.referralAnswer" },
   { questionKey: "faq.contactQuestion", answerKey: "faq.contactAnswer" },
 ];
 
