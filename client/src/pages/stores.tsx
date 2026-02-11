@@ -30,13 +30,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n-context";
+import { getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Store } from "lucide-react";
 import type { Store as StoreType, Category } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 
 export default function StoresPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -196,7 +197,7 @@ export default function StoresPage() {
                 {defaultCat && (
                   <div className="flex items-center gap-2 pl-7">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: defaultCat.color }} />
-                    <span className="text-xs text-muted-foreground">{defaultCat.name}</span>
+                    <span className="text-xs text-muted-foreground">{getCategoryDisplayName(defaultCat.name, defaultCat.isDefault, language)}</span>
                   </div>
                 )}
               </Card>
@@ -232,7 +233,7 @@ export default function StoresPage() {
                 <SelectContent>
                   <SelectItem value="none">{t("common.none")}</SelectItem>
                   {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                    <SelectItem key={c.id} value={c.id}>{getCategoryDisplayName(c.name, c.isDefault, language)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

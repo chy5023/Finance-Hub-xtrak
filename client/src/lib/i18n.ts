@@ -63,6 +63,12 @@ const translations: Record<string, Record<string, string>> = {
     "categories.save": "Save",
     "categories.delete": "Delete",
     "categories.noCategories": "No categories yet",
+    "categoryName.Food & Dining": "Food & Dining",
+    "categoryName.Household": "Household",
+    "categoryName.Transportation": "Transportation",
+    "categoryName.Shopping": "Shopping",
+    "categoryName.Entertainment": "Entertainment",
+    "categoryName.Health": "Health",
     "stores.title": "Stores",
     "stores.add": "Add Store",
     "stores.edit": "Edit Store",
@@ -204,6 +210,12 @@ const translations: Record<string, Record<string, string>> = {
     "categories.save": "Speichern",
     "categories.delete": "L\u00f6schen",
     "categories.noCategories": "Noch keine Kategorien",
+    "categoryName.Food & Dining": "Essen & Trinken",
+    "categoryName.Household": "Haushalt",
+    "categoryName.Transportation": "Transport",
+    "categoryName.Shopping": "Einkaufen",
+    "categoryName.Entertainment": "Unterhaltung",
+    "categoryName.Health": "Gesundheit",
     "stores.title": "Gesch\u00e4fte",
     "stores.add": "Gesch\u00e4ft Hinzuf\u00fcgen",
     "stores.edit": "Gesch\u00e4ft Bearbeiten",
@@ -344,7 +356,13 @@ const translations: Record<string, Record<string, string>> = {
     "categories.color": "Couleur",
     "categories.save": "Enregistrer",
     "categories.delete": "Supprimer",
-    "categories.noCategories": "Pas encore de cat\u00e9gories",
+    "categories.noCategories": "Pas encore de catégories",
+    "categoryName.Food & Dining": "Alimentation et boissons",
+    "categoryName.Household": "Ménage",
+    "categoryName.Transportation": "Transport",
+    "categoryName.Shopping": "Achats",
+    "categoryName.Entertainment": "Divertissement",
+    "categoryName.Health": "Santé",
     "stores.title": "Magasins",
     "stores.add": "Ajouter un Magasin",
     "stores.edit": "Modifier le Magasin",
@@ -486,6 +504,12 @@ const translations: Record<string, Record<string, string>> = {
     "categories.save": "Salva",
     "categories.delete": "Elimina",
     "categories.noCategories": "Nessuna categoria ancora",
+    "categoryName.Food & Dining": "Cibo e bevande",
+    "categoryName.Household": "Casa",
+    "categoryName.Transportation": "Trasporto",
+    "categoryName.Shopping": "Acquisti",
+    "categoryName.Entertainment": "Intrattenimento",
+    "categoryName.Health": "Salute",
     "stores.title": "Negozi",
     "stores.add": "Aggiungi Negozio",
     "stores.edit": "Modifica Negozio",
@@ -626,7 +650,13 @@ const translations: Record<string, Record<string, string>> = {
     "categories.color": "Color",
     "categories.save": "Guardar",
     "categories.delete": "Eliminar",
-    "categories.noCategories": "Sin categor\u00edas a\u00fan",
+    "categories.noCategories": "Sin categorías aún",
+    "categoryName.Food & Dining": "Comida y bebida",
+    "categoryName.Household": "Hogar",
+    "categoryName.Transportation": "Transporte",
+    "categoryName.Shopping": "Compras",
+    "categoryName.Entertainment": "Entretenimiento",
+    "categoryName.Health": "Salud",
     "stores.title": "Tiendas",
     "stores.add": "Agregar Tienda",
     "stores.edit": "Editar Tienda",
@@ -725,6 +755,14 @@ export const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar" },
   { code: "AUD", symbol: "A$", name: "Australian Dollar" },
 ];
+
+export function getCategoryDisplayName(name: string, isDefault: boolean, lang: string = "de"): string {
+  if (!isDefault) return name;
+  const key = `categoryName.${name}`;
+  const translated = translations[lang]?.[key];
+  if (translated) return translated;
+  return translations["en"]?.[key] || name;
+}
 
 export function formatCurrency(amount: number | string, currencyCode: string = "CHF"): string {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;

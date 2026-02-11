@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n-context";
-import { formatCurrency } from "@/lib/i18n";
+import { formatCurrency, getCategoryDisplayName } from "@/lib/i18n";
 import { Receipt, TrendingUp, Calendar, Clock } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import type { Expense, Category } from "@shared/schema";
@@ -22,7 +22,7 @@ const CHART_COLORS = [
 ];
 
 export default function DashboardPage() {
-  const { t, currency } = useI18n();
+  const { t, currency, language } = useI18n();
 
   const { data: expenses = [], isLoading: expensesLoading } = useQuery<Expense[]>({
     queryKey: ["/api/expenses"],
@@ -52,11 +52,14 @@ export default function DashboardPage() {
     categoryTotals.set(catId, (categoryTotals.get(catId) || 0) + parseFloat(String(e.amount)));
   });
 
-  const pieData = Array.from(categoryTotals.entries()).map(([catId, total]) => ({
-    name: categoryMap.get(catId)?.name || "Other",
-    value: total,
-    color: categoryMap.get(catId)?.color || "#888",
-  }));
+  const pieData = Array.from(categoryTotals.entries()).map(([catId, total]) => {
+    const cat = categoryMap.get(catId);
+    return {
+      name: cat ? getCategoryDisplayName(cat.name, cat.isDefault, language) : "Other",
+      value: total,
+      color: cat?.color || "#888",
+    };
+  });
 
   const recentExpenses = [...expenses]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
@@ -147,7 +150,7 @@ export default function DashboardPage() {
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">{expense.description}</p>
                         <p className="text-xs text-muted-foreground">
-                          {cat?.name || "—"} · {format(new Date(expense.date), "MMM d")}
+                          {cat ? getCategoryDisplayName(cat.name, cat.isDefault, language) : "—"} · {format(new Date(expense.date), "MMM d")}
                         </p>
                       </div>
                     </div>

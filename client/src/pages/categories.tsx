@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useI18n } from "@/lib/i18n-context";
+import { getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, FolderOpen } from "lucide-react";
 import type { Category } from "@shared/schema";
@@ -34,7 +35,7 @@ const PRESET_COLORS = [
 ];
 
 export default function CategoriesPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -166,7 +167,7 @@ export default function CategoriesPage() {
                   className="w-4 h-4 rounded-full flex-shrink-0"
                   style={{ backgroundColor: cat.color }}
                 />
-                <span className="text-sm font-medium truncate">{cat.name}</span>
+                <span className="text-sm font-medium truncate">{getCategoryDisplayName(cat.name, cat.isDefault, language)}</span>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 <Button size="icon" variant="ghost" onClick={() => openEdit(cat)} data-testid={`button-edit-cat-${cat.id}`}>

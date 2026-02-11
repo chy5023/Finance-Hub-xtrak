@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
-import { formatCurrency, CURRENCIES } from "@/lib/i18n";
+import { formatCurrency, CURRENCIES, getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store } from "lucide-react";
 import { format } from "date-fns";
@@ -48,7 +48,7 @@ interface SplitItem {
 }
 
 export default function ExpensesPage() {
-  const { t, currency } = useI18n();
+  const { t, currency, language } = useI18n();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -328,7 +328,7 @@ export default function ExpensesPage() {
           <SelectContent>
             <SelectItem value="all">{t("common.all")}</SelectItem>
             {categories.map((cat) => (
-              <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+              <SelectItem key={cat.id} value={cat.id}>{getCategoryDisplayName(cat.name, cat.isDefault, language)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -359,7 +359,7 @@ export default function ExpensesPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {store && <><Store className="w-3 h-3 inline mr-1" />{store.name} · </>}
-                      {cat?.name || "—"} · {format(new Date(expense.date), "MMM d, yyyy")} · {expense.currency}
+                      {cat ? getCategoryDisplayName(cat.name, cat.isDefault, language) : "—"} · {format(new Date(expense.date), "MMM d, yyyy")} · {expense.currency}
                     </p>
                   </div>
                 </div>
@@ -481,7 +481,7 @@ export default function ExpensesPage() {
                   <SelectContent>
                     <SelectItem value="none">{t("common.none")}</SelectItem>
                     {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      <SelectItem key={c.id} value={c.id}>{getCategoryDisplayName(c.name, c.isDefault, language)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -532,7 +532,7 @@ export default function ExpensesPage() {
                             <SelectContent>
                               <SelectItem value="none">{t("common.none")}</SelectItem>
                               {categories.map((c) => (
-                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                <SelectItem key={c.id} value={c.id}>{getCategoryDisplayName(c.name, c.isDefault, language)}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
