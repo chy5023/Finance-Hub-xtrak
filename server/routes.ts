@@ -29,6 +29,7 @@ const createStoreSchema = z.object({
 const expenseItemSchema = z.object({
   categoryId: z.string().nullable().optional(),
   amount: z.string().or(z.number()).transform(val => String(val)),
+  currency: z.string().min(3).max(3).nullable().optional(),
   note: z.string().nullable().optional(),
 });
 

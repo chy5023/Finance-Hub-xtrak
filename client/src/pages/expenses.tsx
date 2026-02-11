@@ -44,6 +44,7 @@ type ExpenseWithItems = Expense & { items?: ExpenseItem[] };
 interface SplitItem {
   categoryId: string;
   amount: string;
+  currency: string;
   note: string;
 }
 
@@ -192,6 +193,7 @@ export default function ExpensesPage() {
       setSplitItems(expense.items.map(item => ({
         categoryId: item.categoryId || "",
         amount: String(item.amount),
+        currency: item.currency || "",
         note: item.note || "",
       })));
     } else {
@@ -216,6 +218,7 @@ export default function ExpensesPage() {
       payload.items = splitItems.map(si => ({
         categoryId: si.categoryId || null,
         amount: si.amount,
+        currency: si.currency || null,
         note: si.note || null,
       }));
     }
@@ -227,7 +230,7 @@ export default function ExpensesPage() {
   }
 
   function addSplitItem() {
-    setSplitItems(prev => [...prev, { categoryId: "", amount: "", note: "" }]);
+    setSplitItems(prev => [...prev, { categoryId: "", amount: "", currency: "", note: "" }]);
   }
 
   function removeSplitItem(index: number) {
@@ -238,9 +241,12 @@ export default function ExpensesPage() {
     setSplitItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
   }
 
-  const splitTotal = splitItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  const splitTotalSameCurrency = splitItems
+    .filter(item => !item.currency || item.currency === formData.currency)
+    .reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  const hasMixedCurrencies = splitItems.some(item => item.currency && item.currency !== formData.currency);
   const totalAmount = parseFloat(formData.amount) || 0;
-  const remaining = totalAmount - splitTotal;
+  const remaining = totalAmount - splitTotalSameCurrency;
 
   async function handleReceiptScan(file: File) {
     setIsScanning(true);
@@ -595,15 +601,29 @@ export default function ExpensesPage() {
                               {renderCategoryOptions()}
                             </SelectContent>
                           </Select>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder={t("expenses.amount")}
-                            value={item.amount}
-                            onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
-                            data-testid={`input-split-amount-${idx}`}
-                          />
+                          <div className="flex gap-1">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              className="flex-1 min-w-0"
+                              placeholder={t("expenses.amount")}
+                              value={item.amount}
+                              onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
+                              data-testid={`input-split-amount-${idx}`}
+                            />
+                            <Select value={item.currency || ""} onValueChange={(v) => updateSplitItem(idx, "currency", v === "default" ? "" : v)}>
+                              <SelectTrigger className="w-[80px] shrink-0" data-testid={`select-split-currency-${idx}`}>
+                                <SelectValue placeholder={formData.currency} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="default">{formData.currency}</SelectItem>
+                                {CURRENCIES.filter(c => c.code !== formData.currency).map((c) => (
+                                  <SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
                         <Input
                           placeholder={t("expenses.note")}
@@ -625,11 +645,18 @@ export default function ExpensesPage() {
                   ))}
 
                   {totalAmount > 0 && (
-                    <div className="flex items-center justify-between text-sm px-1">
-                      <span className="text-muted-foreground">{t("expenses.remaining")}</span>
-                      <span className={remaining < 0 ? "text-destructive font-medium" : "font-medium"}>
-                        {formatCurrency(remaining, formData.currency)}
-                      </span>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-sm px-1">
+                        <span className="text-muted-foreground">{t("expenses.remaining")} ({formData.currency})</span>
+                        <span className={remaining < 0 ? "text-destructive font-medium" : "font-medium"}>
+                          {formatCurrency(remaining, formData.currency)}
+                        </span>
+                      </div>
+                      {hasMixedCurrencies && (
+                        <p className="text-xs text-muted-foreground px-1" data-testid="text-mixed-currency-note">
+                          {t("expenses.mixedCurrencyNote")}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
