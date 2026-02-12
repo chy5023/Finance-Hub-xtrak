@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -75,24 +75,11 @@ function PreferencesBootstrap() {
   return null;
 }
 
-function PageTitle() {
-  const [location] = useLocation();
+function HeaderTitle() {
   const { t } = useI18n();
-  const titleMap: Record<string, string> = {
-    "/": t("nav.dashboard"),
-    "/expenses": t("nav.expenses"),
-    "/categories": t("nav.categories"),
-    "/stores": t("nav.stores"),
-    "/subscription": t("nav.subscription"),
-    "/share": t("nav.share"),
-    "/feedback": t("nav.feedback"),
-    "/help": t("nav.help"),
-    "/faq": t("nav.faq"),
-    "/settings": t("nav.settings"),
-  };
   return (
-    <span className="text-sm font-medium truncate" data-testid="text-page-title">
-      {titleMap[location] || ""}
+    <span className="text-sm font-medium truncate" data-testid="text-header-title">
+      {t("app.name")}
     </span>
   );
 }
@@ -112,7 +99,7 @@ function AuthenticatedApp() {
           <header className="flex items-center justify-between gap-4 p-2 border-b sticky top-0 z-50 bg-background/80 backdrop-blur-xl">
             <div className="flex items-center gap-2">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
-              <PageTitle />
+              <HeaderTitle />
             </div>
             <ThemeToggle />
           </header>
