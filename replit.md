@@ -54,6 +54,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - QR code sharing: generate/download QR code to share the app link for mobile access
 - Default currency: CHF
 - Referral program: unique referral code per user, new users enter code for 30-day extended trial (instead of 7), referrer earns credit when referred user stays subscribed 3+ months
+- Feedback & Support system: ticket numbering (FR####/FB####/SP####), image attachments with compression, status workflow (New → Under Review → In Progress → Resolved → Closed)
 - Dark mode support
 - Responsive design
 
