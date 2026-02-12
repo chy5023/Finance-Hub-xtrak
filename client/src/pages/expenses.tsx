@@ -58,6 +58,10 @@ export default function ExpensesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
   const [isScanning, setIsScanning] = useState(false);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatParentId, setNewCatParentId] = useState("");
+  const [newCatTarget, setNewCatTarget] = useState<"main" | number>("main");
 
   const [formData, setFormData] = useState({
     amount: "",
@@ -156,6 +160,43 @@ export default function ExpensesPage() {
       toast({ title: t("common.error"), description: error.message, variant: "destructive" });
     },
   });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (data: { name: string; parentId?: string | null }) => {
+      const res = await apiRequest("POST", "/api/categories", data);
+      return res.json();
+    },
+    onSuccess: (newCat: Category) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+      if (newCatTarget === "main") {
+        setFormData(p => ({ ...p, categoryId: newCat.id }));
+      } else if (typeof newCatTarget === "number") {
+        updateSplitItem(newCatTarget, "categoryId", newCat.id);
+      }
+      setShowNewCategory(false);
+      setNewCatName("");
+      setNewCatParentId("");
+      toast({ title: t("categories.add"), description: newCat.name });
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
+
+  function openNewCategoryForm(target: "main" | number) {
+    setNewCatTarget(target);
+    setNewCatName("");
+    setNewCatParentId("");
+    setShowNewCategory(true);
+  }
+
+  function submitNewCategory() {
+    if (!newCatName.trim()) return;
+    createCategoryMutation.mutate({
+      name: newCatName.trim(),
+      parentId: newCatParentId || null,
+    });
+  }
 
   function resetForm() {
     setFormData({
@@ -555,8 +596,65 @@ export default function ExpensesPage() {
                     {renderCategoryOptions()}
                   </SelectContent>
                 </Select>
+                <button
+                  type="button"
+                  className="text-xs text-primary hover:underline"
+                  onClick={() => openNewCategoryForm("main")}
+                  data-testid="button-new-category-main"
+                >
+                  + {t("categories.add")}
+                </button>
               </div>
             </div>
+
+            {showNewCategory && (
+              <div className="rounded-md border p-3 space-y-3 bg-muted/30">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-semibold">{t("categories.add")}</Label>
+                  <Button type="button" size="icon" variant="ghost" onClick={() => setShowNewCategory(false)} data-testid="button-close-new-category">
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("categories.name")}</Label>
+                    <Input
+                      placeholder={t("categories.name")}
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      data-testid="input-new-category-name"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("categories.parentCategory")}</Label>
+                    <Select value={newCatParentId || "none"} onValueChange={(v) => setNewCatParentId(v === "none" ? "" : v)}>
+                      <SelectTrigger data-testid="select-new-category-parent">
+                        <SelectValue placeholder={t("categories.noParent")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("categories.noParent")}</SelectItem>
+                        {parentCats.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {getCategoryDisplayName(c.name, c.isDefault, language)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={submitNewCategory}
+                    disabled={!newCatName.trim() || createCategoryMutation.isPending}
+                    data-testid="button-submit-new-category"
+                  >
+                    {createCategoryMutation.isPending ? t("common.loading") : t("categories.save")}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {showMemberSelect && (
               <div className="space-y-2">
@@ -614,15 +712,25 @@ export default function ExpensesPage() {
                     <div key={idx} className="flex items-start gap-2 p-3 rounded-md bg-muted/50">
                       <div className="flex-1 space-y-2">
                         <div className="grid grid-cols-2 gap-2">
-                          <Select value={item.categoryId} onValueChange={(v) => updateSplitItem(idx, "categoryId", v === "none" ? "" : v)}>
-                            <SelectTrigger data-testid={`select-split-category-${idx}`}>
-                              <SelectValue placeholder={t("common.selectCategory")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">{t("common.none")}</SelectItem>
-                              {renderCategoryOptions()}
-                            </SelectContent>
-                          </Select>
+                          <div className="space-y-1">
+                            <Select value={item.categoryId} onValueChange={(v) => updateSplitItem(idx, "categoryId", v === "none" ? "" : v)}>
+                              <SelectTrigger data-testid={`select-split-category-${idx}`}>
+                                <SelectValue placeholder={t("common.selectCategory")} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">{t("common.none")}</SelectItem>
+                                {renderCategoryOptions()}
+                              </SelectContent>
+                            </Select>
+                            <button
+                              type="button"
+                              className="text-xs text-primary hover:underline"
+                              onClick={() => openNewCategoryForm(idx)}
+                              data-testid={`button-new-category-split-${idx}`}
+                            >
+                              + {t("categories.add")}
+                            </button>
+                          </div>
                           <div className="flex gap-1">
                             <Input
                               type="number"
