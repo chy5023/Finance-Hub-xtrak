@@ -354,10 +354,16 @@ export default function ExpensesPage() {
     <div className="p-4 sm:p-6 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-expenses-title">{t("expenses.title")}</h1>
-        <Button onClick={openAddDialog} className="gap-2" data-testid="button-add-expense">
-          <Plus className="w-4 h-4" />
-          {t("expenses.add")}
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" className="gap-2" onClick={() => { openAddDialog(); setTimeout(() => fileInputRef.current?.click(), 300); }} data-testid="button-scan-receipt-top">
+            <Camera className="w-4 h-4" />
+            <span className="hidden sm:inline">{t("expenses.scanReceipt")}</span>
+          </Button>
+          <Button onClick={openAddDialog} className="gap-2" data-testid="button-add-expense">
+            <Plus className="w-4 h-4" />
+            {t("expenses.add")}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">

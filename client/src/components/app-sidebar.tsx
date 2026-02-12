@@ -12,6 +12,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
   const { t } = useI18n();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   const items = [
     { title: t("nav.dashboard"), url: "/", icon: LayoutDashboard },
@@ -62,7 +64,7 @@ export function AppSidebar() {
                 return (
                   <SidebarMenuItem key={item.url}>
                     <SidebarMenuButton asChild isActive={isActive}>
-                      <Link href={item.url} data-testid={`link-nav-${item.url.replace("/", "") || "dashboard"}`}>
+                      <Link href={item.url} onClick={() => { if (isMobile) setOpenMobile(false); }} data-testid={`link-nav-${item.url.replace("/", "") || "dashboard"}`}>
                         <item.icon className="w-4 h-4" />
                         <span>{item.title}</span>
                       </Link>
