@@ -62,6 +62,8 @@ export default function ExpensesPage() {
   const [newCatName, setNewCatName] = useState("");
   const [newCatParentId, setNewCatParentId] = useState("");
   const [newCatTarget, setNewCatTarget] = useState<"main" | number>("main");
+  const [showNewStore, setShowNewStore] = useState(false);
+  const [newStoreName, setNewStoreName] = useState("");
 
   const [formData, setFormData] = useState({
     amount: "",
@@ -182,6 +184,28 @@ export default function ExpensesPage() {
       toast({ title: t("common.error"), description: error.message, variant: "destructive" });
     },
   });
+
+  const createStoreMutation = useMutation({
+    mutationFn: async (data: { name: string }) => {
+      const res = await apiRequest("POST", "/api/stores", data);
+      return res.json();
+    },
+    onSuccess: (newStore: StoreType) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      setFormData(p => ({ ...p, storeId: newStore.id }));
+      setShowNewStore(false);
+      setNewStoreName("");
+      toast({ title: t("stores.add"), description: newStore.name });
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
+
+  function submitNewStore() {
+    if (!newStoreName.trim()) return;
+    createStoreMutation.mutate({ name: newStoreName.trim() });
+  }
 
   function openNewCategoryForm(target: "main" | number) {
     setNewCatTarget(target);
@@ -584,6 +608,14 @@ export default function ExpensesPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <button
+                  type="button"
+                  className="text-xs text-primary hover:underline"
+                  onClick={() => { setNewStoreName(""); setShowNewStore(true); }}
+                  data-testid="button-new-store"
+                >
+                  + {t("stores.add")}
+                </button>
               </div>
               <div className="space-y-2">
                 <Label>{t("expenses.category")}</Label>
@@ -651,6 +683,35 @@ export default function ExpensesPage() {
                     data-testid="button-submit-new-category"
                   >
                     {createCategoryMutation.isPending ? t("common.loading") : t("categories.save")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {showNewStore && (
+              <div className="rounded-md border p-3 space-y-3 bg-muted/30">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-semibold">{t("stores.add")}</Label>
+                  <Button type="button" size="icon" variant="ghost" onClick={() => setShowNewStore(false)} data-testid="button-close-new-store">
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder={t("stores.name")}
+                    value={newStoreName}
+                    onChange={(e) => setNewStoreName(e.target.value)}
+                    className="flex-1"
+                    data-testid="input-new-store-name"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={submitNewStore}
+                    disabled={!newStoreName.trim() || createStoreMutation.isPending}
+                    data-testid="button-submit-new-store"
+                  >
+                    {createStoreMutation.isPending ? t("common.loading") : t("stores.save")}
                   </Button>
                 </div>
               </div>
