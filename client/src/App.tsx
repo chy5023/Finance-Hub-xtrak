@@ -144,13 +144,8 @@ function HeaderDateTime() {
 
   useEffect(() => {
     const tick = () => setNow(new Date());
-    const ms = 60000 - (Date.now() % 60000);
-    const timeout = setTimeout(() => {
-      tick();
-      const interval = setInterval(tick, 60000);
-      return () => clearInterval(interval);
-    }, ms);
-    return () => clearTimeout(timeout);
+    const id = setInterval(tick, 10000);
+    return () => clearInterval(id);
   }, []);
 
   const locale = LOCALE_MAP[language] || "en-GB";
@@ -164,7 +159,7 @@ function HeaderDateTime() {
   }).format(now);
 
   return (
-    <span className="text-xs text-muted-foreground hidden sm:block whitespace-nowrap" data-testid="text-header-datetime">
+    <span className="text-xs text-muted-foreground whitespace-nowrap truncate" data-testid="text-header-datetime">
       {formatted}
     </span>
   );
