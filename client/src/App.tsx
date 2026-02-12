@@ -59,8 +59,9 @@ function LanguageSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" data-testid="button-language-switcher">
+        <Button variant="ghost" data-testid="button-language-switcher" className="gap-1.5 px-2">
           <Globe className="w-4 h-4" />
+          <span className="text-xs font-mono uppercase">{language}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
