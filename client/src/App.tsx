@@ -10,7 +10,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { Moon, Sun } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Moon, Sun, Globe } from "lucide-react";
+import { SUPPORTED_LANGUAGES, t as translate } from "@/lib/i18n";
+import { useToast } from "@/hooks/use-toast";
 import type { UserPreferences } from "@shared/schema";
 import LandingPage from "@/pages/landing";
 import DashboardPage from "@/pages/dashboard";
@@ -32,6 +40,43 @@ function ThemeToggle() {
     <Button size="icon" variant="ghost" onClick={toggleTheme} data-testid="button-theme-toggle-app">
       {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
     </Button>
+  );
+}
+
+function LanguageSwitcher() {
+  const { language, setLanguage, t } = useI18n();
+  const { toast } = useToast();
+
+  function handleLanguageChange(code: string) {
+    if (code === language) return;
+    setLanguage(code);
+    toast({
+      title: SUPPORTED_LANGUAGES.find(l => l.code === code)?.name || code,
+      description: translate("language.switchHint", code),
+    });
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" data-testid="button-language-switcher">
+          <Globe className="w-4 h-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {SUPPORTED_LANGUAGES.map((lang) => (
+          <DropdownMenuItem
+            key={lang.code}
+            onClick={() => handleLanguageChange(lang.code)}
+            className={language === lang.code ? "font-semibold" : ""}
+            data-testid={`menu-language-${lang.code}`}
+          >
+            <span className="uppercase text-xs font-mono w-6">{lang.code}</span>
+            <span>{lang.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -101,7 +146,10 @@ function AuthenticatedApp() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <HeaderTitle />
             </div>
-            <ThemeToggle />
+            <div className="flex items-center">
+              <LanguageSwitcher />
+              <ThemeToggle />
+            </div>
           </header>
           <main className="flex-1 overflow-auto">
             <AuthenticatedRouter />
