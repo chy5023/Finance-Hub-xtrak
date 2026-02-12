@@ -86,6 +86,10 @@ export default function LandingPage() {
                   <span>{t("landing.nocreditcard")}</span>
                 </div>
               </div>
+
+              <p className="text-sm text-muted-foreground max-w-md" data-testid="text-referral-hint">
+                {t("landing.referralHint")}
+              </p>
             </div>
 
             <div className="relative hidden lg:block">
