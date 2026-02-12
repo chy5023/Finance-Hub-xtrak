@@ -435,7 +435,7 @@ export default function ExpensesPage() {
           />
         </div>
         <Select value={filterCategory} onValueChange={setFilterCategory}>
-          <SelectTrigger className="w-full sm:w-[180px]" data-testid="select-filter-category">
+          <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-filter-category">
             <SelectValue placeholder={t("common.filter")} />
           </SelectTrigger>
           <SelectContent>
