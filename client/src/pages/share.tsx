@@ -83,14 +83,14 @@ export default function SharePage() {
       ctx.fillStyle = "#000000";
       ctx.font = "bold 28px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("ExpenseTrack", canvas.width / 2, qrY + qrSize + 50);
+      ctx.fillText("Xtrak", canvas.width / 2, qrY + qrSize + 50);
 
       ctx.font = "16px sans-serif";
       ctx.fillStyle = "#666666";
       ctx.fillText(appUrl, canvas.width / 2, qrY + qrSize + 80);
 
       const link = document.createElement("a");
-      link.download = "expensetrack-qr.png";
+      link.download = "xtrak-qr.png";
       link.href = canvas.toDataURL("image/png");
       link.click();
 
@@ -126,7 +126,7 @@ export default function SharePage() {
             />
           </div>
           <div className="text-center space-y-1">
-            <p className="font-semibold text-lg">ExpenseTrack</p>
+            <p className="font-semibold text-lg">Xtrak</p>
             <p className="text-sm text-muted-foreground break-all">{appUrl}</p>
           </div>
           <div className="flex gap-3 flex-wrap justify-center">

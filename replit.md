@@ -1,4 +1,4 @@
-# ExpenseTrack - Smart Expense Tracking App
+# Xtrak - Smart Expense Tracking App
 
 ## Overview
 A full-stack expense tracking application with receipt scanning, multi-language support (German, French, Italian, English, Spanish), multi-currency support (CHF, EUR, GBP, USD, AUD), store management, expense splitting across categories, household/family plans (single, couple, family), and subscription model with Stripe payments, 7-day free trial.
