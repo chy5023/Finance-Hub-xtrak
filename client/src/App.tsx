@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -130,6 +130,46 @@ function HeaderTitle() {
   );
 }
 
+const LOCALE_MAP: Record<string, string> = {
+  de: "de-CH",
+  fr: "fr-CH",
+  it: "it-CH",
+  en: "en-GB",
+  es: "es-ES",
+};
+
+function HeaderDateTime() {
+  const { language } = useI18n();
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const ms = 60000 - (Date.now() % 60000);
+    const timeout = setTimeout(() => {
+      tick();
+      const interval = setInterval(tick, 60000);
+      return () => clearInterval(interval);
+    }, ms);
+    return () => clearTimeout(timeout);
+  }, []);
+
+  const locale = LOCALE_MAP[language] || "en-GB";
+  const formatted = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
+
+  return (
+    <span className="text-xs text-muted-foreground hidden sm:block whitespace-nowrap" data-testid="text-header-datetime">
+      {formatted}
+    </span>
+  );
+}
+
 function AuthenticatedApp() {
   const style = {
     "--sidebar-width": "16rem",
@@ -147,6 +187,7 @@ function AuthenticatedApp() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <HeaderTitle />
             </div>
+            <HeaderDateTime />
             <div className="flex items-center">
               <LanguageSwitcher />
               <ThemeToggle />
