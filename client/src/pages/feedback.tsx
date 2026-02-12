@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
@@ -23,20 +23,51 @@ import {
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, MessageSquare, Lightbulb, HelpCircle, CheckCircle2 } from "lucide-react";
+import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+
+function compressImage(file: File, maxWidth = 1200, quality = 0.7): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let w = img.width;
+        let h = img.height;
+        if (w > maxWidth) {
+          h = (h * maxWidth) / w;
+          w = maxWidth;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas not supported"));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function FeedbackPage() {
   const { t } = useI18n();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     type: "feedback" as "feature" | "feedback" | "support",
     subject: "",
     message: "",
+    attachmentUrl: null as string | null,
   });
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: feedbackList = [], isLoading } = useQuery<Feedback[]>({
     queryKey: ["/api/feedback"],
@@ -50,7 +81,7 @@ export default function FeedbackPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/feedback"] });
       setDialogOpen(false);
-      setFormData({ type: "feedback", subject: "", message: "" });
+      setFormData({ type: "feedback", subject: "", message: "", attachmentUrl: null });
       toast({ title: t("feedback.submitted") });
     },
     onError: (error: Error) => {
@@ -69,6 +100,22 @@ export default function FeedbackPage() {
     createMutation.mutate(formData);
   }
 
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast({ title: t("common.error"), description: "Only image files are supported", variant: "destructive" });
+      return;
+    }
+    try {
+      const compressed = await compressImage(file);
+      setFormData(p => ({ ...p, attachmentUrl: compressed }));
+    } catch {
+      toast({ title: t("common.error"), description: "Failed to process image", variant: "destructive" });
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
   const typeIcon = (type: string) => {
     switch (type) {
       case "feature": return <Lightbulb className="w-4 h-4" />;
@@ -85,10 +132,23 @@ export default function FeedbackPage() {
     }
   };
 
+  const statusLabel = (status: string) => {
+    switch (status) {
+      case "new": return t("feedback.statusNew");
+      case "under_review": return t("feedback.statusUnderReview");
+      case "in_progress": return t("feedback.statusInProgress");
+      case "resolved": return t("feedback.statusResolved");
+      case "closed": return t("feedback.statusClosed");
+      default: return status;
+    }
+  };
+
   const statusVariant = (status: string) => {
     switch (status) {
-      case "reviewed": return "default" as const;
+      case "under_review": return "default" as const;
+      case "in_progress": return "default" as const;
       case "resolved": return "secondary" as const;
+      case "closed": return "secondary" as const;
       default: return "outline" as const;
     }
   };
@@ -134,10 +194,28 @@ export default function FeedbackPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
+                      {fb.ticketNumber && (
+                        <span className="text-xs font-mono text-muted-foreground" data-testid={`text-ticket-${fb.id}`}>
+                          {fb.ticketNumber}
+                        </span>
+                      )}
                       <p className="text-sm font-medium">{fb.subject}</p>
-                      <Badge variant={statusVariant(fb.status)}>{fb.status}</Badge>
+                      <Badge variant={statusVariant(fb.status)} data-testid={`badge-status-${fb.id}`}>
+                        {statusLabel(fb.status)}
+                      </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{fb.message}</p>
+                    {fb.attachmentUrl && (
+                      <button
+                        type="button"
+                        className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground hover-elevate rounded-md px-1.5 py-0.5"
+                        onClick={() => setPreviewImage(fb.attachmentUrl)}
+                        data-testid={`button-view-attachment-${fb.id}`}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        {t("feedback.attachment")}
+                      </button>
+                    )}
                     <p className="text-xs text-muted-foreground mt-2">
                       {typeLabel(fb.type)} · {format(new Date(fb.createdAt), "MMM d, yyyy HH:mm")}
                     </p>
@@ -209,6 +287,52 @@ export default function FeedbackPage() {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label>{t("feedback.attachment")}</Label>
+              {formData.attachmentUrl ? (
+                <div className="flex items-center gap-3">
+                  <img
+                    src={formData.attachmentUrl}
+                    alt="Attachment preview"
+                    className="w-16 h-16 object-cover rounded-md border"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFormData(p => ({ ...p, attachmentUrl: null }))}
+                    className="gap-1.5"
+                    data-testid="button-remove-attachment"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    {t("feedback.removeAttachment")}
+                  </Button>
+                </div>
+              ) : (
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                    data-testid="input-feedback-attachment"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="gap-1.5"
+                    data-testid="button-attach-image"
+                  >
+                    <Paperclip className="w-3.5 h-3.5" />
+                    {t("feedback.attachImage")}
+                  </Button>
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel-feedback">
                 {t("expenses.cancel")}
@@ -218,6 +342,22 @@ export default function FeedbackPage() {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("feedback.attachment")}</DialogTitle>
+          </DialogHeader>
+          {previewImage && (
+            <img
+              src={previewImage}
+              alt="Attachment"
+              className="w-full rounded-md"
+              data-testid="img-attachment-preview"
+            />
+          )}
         </DialogContent>
       </Dialog>
     </div>

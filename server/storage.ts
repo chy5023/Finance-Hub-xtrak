@@ -12,7 +12,7 @@ import {
   referralCodes, referrals,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, count, sql } from "drizzle-orm";
 
 export interface IStorage {
   getCategories(userId: string): Promise<Category[]>;
@@ -206,7 +206,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createFeedback(data: InsertFeedback): Promise<Feedback> {
-    const [fb] = await db.insert(feedback).values(data).returning();
+    const prefix = data.type === "feature" ? "FR" : data.type === "support" ? "SP" : "FB";
+    const result = await db.select({ maxNum: sql<string>`MAX(ticket_number)` })
+      .from(feedback)
+      .where(sql`ticket_number LIKE ${prefix + '%'}`);
+    const maxNum = result[0]?.maxNum;
+    let nextNum = 1;
+    if (maxNum) {
+      const numPart = parseInt(maxNum.slice(2), 10);
+      if (!isNaN(numPart)) nextNum = numPart + 1;
+    }
+    const ticketNumber = `${prefix}${String(nextNum).padStart(4, "0")}`;
+    const [fb] = await db.insert(feedback).values({ ...data, ticketNumber }).returning();
     return fb;
   }
 

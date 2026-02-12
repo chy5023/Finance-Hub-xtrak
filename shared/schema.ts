@@ -75,9 +75,11 @@ export const userPreferences = pgTable("user_preferences", {
 export const feedback = pgTable("feedback", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
+  ticketNumber: varchar("ticket_number", { length: 10 }).unique(),
   type: varchar("type", { length: 20 }).notNull().default("feedback"),
   subject: text("subject").notNull(),
   message: text("message").notNull(),
+  attachmentUrl: text("attachment_url"),
   status: varchar("status", { length: 20 }).notNull().default("new"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -113,7 +115,7 @@ export const insertExpenseItemSchema = createInsertSchema(expenseItems).omit({ i
 });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true });
 export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({ id: true });
-export const insertFeedbackSchema = createInsertSchema(feedback).omit({ id: true, createdAt: true });
+export const insertFeedbackSchema = createInsertSchema(feedback).omit({ id: true, ticketNumber: true, createdAt: true });
 
 export type Category = typeof categories.$inferSelect;
 export type InsertCategory = z.infer<typeof insertCategorySchema>;
