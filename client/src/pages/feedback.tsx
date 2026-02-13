@@ -249,7 +249,7 @@ export default function FeedbackPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label>{t("feedback.type")}</Label>
-              <Select value={formData.type} onValueChange={(v) => setFormData(p => ({ ...p, type: v as any }))}>
+              <Select value={formData.type} onValueChange={(v) => setFormData(p => ({ ...p, type: v as any, willingnessToPay: v === "feature" ? p.willingnessToPay : null }))}>
                 <SelectTrigger data-testid="select-feedback-type">
                   <SelectValue />
                 </SelectTrigger>
