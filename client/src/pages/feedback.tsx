@@ -23,10 +23,17 @@ import {
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon } from "lucide-react";
+import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon, Coins } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+
+const WTP_OPTIONS = [
+  { value: "0", labelKey: "feedback.wtpNone" },
+  { value: "0.50", labelKey: "feedback.wtpSmall" },
+  { value: "1.00", labelKey: "feedback.wtpMedium" },
+  { value: "2.00", labelKey: "feedback.wtpLarge" },
+];
 
 function compressImage(file: File, maxWidth = 1200, quality = 0.7): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -66,6 +73,7 @@ export default function FeedbackPage() {
     subject: "",
     message: "",
     attachmentUrl: null as string | null,
+    willingnessToPay: null as string | null,
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -81,7 +89,7 @@ export default function FeedbackPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/feedback"] });
       setDialogOpen(false);
-      setFormData({ type: "feedback", subject: "", message: "", attachmentUrl: null });
+      setFormData({ type: "feedback", subject: "", message: "", attachmentUrl: null, willingnessToPay: null });
       toast({ title: t("feedback.submitted") });
     },
     onError: (error: Error) => {
@@ -216,8 +224,14 @@ export default function FeedbackPage() {
                         {t("feedback.attachment")}
                       </button>
                     )}
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {typeLabel(fb.type)} · {format(new Date(fb.createdAt), "MMM d, yyyy HH:mm")}
+                    <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1.5 flex-wrap">
+                      <span>{typeLabel(fb.type)} · {format(new Date(fb.createdAt), "MMM d, yyyy HH:mm")}</span>
+                      {fb.type === "feature" && fb.willingnessToPay && Number(fb.willingnessToPay) > 0 && (
+                        <Badge variant="outline" data-testid={`badge-wtp-${fb.id}`}>
+                          <Coins className="w-3 h-3 mr-1" />
+                          {t("feedback.wtpLabel")}: +CHF {Number(fb.willingnessToPay).toFixed(2)}
+                        </Badge>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -286,6 +300,30 @@ export default function FeedbackPage() {
                 data-testid="input-feedback-message"
               />
             </div>
+
+            {formData.type === "feature" && (
+              <div className="space-y-2">
+                <Label>{t("feedback.willingnessToPay")}</Label>
+                <Select
+                  value={formData.willingnessToPay ?? "0"}
+                  onValueChange={(v) => setFormData(p => ({ ...p, willingnessToPay: v === "0" ? null : v }))}
+                >
+                  <SelectTrigger data-testid="select-willingness-to-pay">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WTP_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        <span className="flex items-center gap-2">
+                          {opt.value !== "0" && <Coins className="w-3.5 h-3.5" />}
+                          {t(opt.labelKey as any)}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>{t("feedback.attachment")}</Label>
