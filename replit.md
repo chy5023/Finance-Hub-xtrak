@@ -77,6 +77,9 @@ All protected by isAuthenticated middleware:
 - POST /api/stripe/webhook - Stripe webhook endpoint (raw body, before express.json)
 - GET/PUT /api/preferences - Get/Update user preferences
 - GET/POST /api/feedback - List/Submit user feedback (feature requests, feedback, support)
+- GET /api/admin/is-admin - Check if current user is admin
+- GET /api/admin/feedback - Get all feedback from all users (admin only)
+- PATCH /api/admin/feedback/:id/status - Update feedback status (admin only)
 - GET /api/referral/my-code - Get/generate user's referral code and list of referrals
 - POST /api/referral/apply - Apply a referral code (extends trial to 30 days)
 - GET /api/referral/status - Check if user has already applied a referral code
@@ -92,6 +95,7 @@ All protected by isAuthenticated middleware:
 - `/feedback` - Feedback, feature requests, and support messages
 - `/help` - Help page with app navigation guide and feature descriptions
 - `/faq` - FAQ page with subscription, billing, auto-renewal, and cancellation policies
+- `/admin/feedback` - Admin view of all user feedback with status management (admin only)
 
 ## Running
 - `npm run dev` starts Express + Vite on port 5000

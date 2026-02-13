@@ -11,6 +11,12 @@ import { users } from "@shared/models/auth";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
 
+const ADMIN_USER_IDS = ["1387883"];
+
+function isAdmin(userId: string): boolean {
+  return ADMIN_USER_IDS.includes(userId);
+}
+
 const createExpenseSchema = insertExpenseSchema.omit({ userId: true });
 const updateExpenseSchema = createExpenseSchema.partial();
 
@@ -901,6 +907,57 @@ If the total doesn't match the sum of items, adjust accordingly.`,
       }
       console.error("Error creating feedback:", error);
       res.status(500).json({ message: "Failed to submit feedback" });
+    }
+  });
+
+  app.get("/api/admin/is-admin", isAuthenticated, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    res.json({ isAdmin: isAdmin(userId) });
+  });
+
+  app.get("/api/admin/feedback", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!isAdmin(userId)) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const allFeedback = await storage.getAllFeedback();
+      const userIds = [...new Set(allFeedback.map(f => f.userId))];
+      const userMap: Record<string, { firstName: string | null; lastName: string | null; email: string | null }> = {};
+      for (const uid of userIds) {
+        const [user] = await db.select({ firstName: users.firstName, lastName: users.lastName, email: users.email }).from(users).where(eq(users.id, uid));
+        if (user) userMap[uid] = user;
+      }
+      const enriched = allFeedback.map(f => ({
+        ...f,
+        userName: userMap[f.userId] ? `${userMap[f.userId].firstName || ''} ${userMap[f.userId].lastName || ''}`.trim() || 'Unknown' : 'Unknown',
+        userEmail: userMap[f.userId]?.email || null,
+      }));
+      res.json(enriched);
+    } catch (error: any) {
+      console.error("Error fetching admin feedback:", error);
+      res.status(500).json({ message: "Failed to fetch feedback" });
+    }
+  });
+
+  app.patch("/api/admin/feedback/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!isAdmin(userId)) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const statusSchema = z.object({ status: z.enum(["new", "under_review", "in_progress", "resolved", "closed"]) });
+      const parsed = statusSchema.parse(req.body);
+      const { status } = parsed;
+      const updated = await storage.updateFeedbackStatus(req.params.id, status);
+      if (!updated) return res.status(404).json({ message: "Feedback not found" });
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid status value" });
+      }
+      console.error("Error updating feedback status:", error);
+      res.status(500).json({ message: "Failed to update status" });
     }
   });
 

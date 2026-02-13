@@ -1,5 +1,6 @@
-import { LayoutDashboard, Receipt, FolderOpen, Settings, CreditCard, LogOut, Store, QrCode, MessageSquare, HelpCircle, CircleHelp } from "lucide-react";
+import { LayoutDashboard, Receipt, FolderOpen, Settings, CreditCard, LogOut, Store, QrCode, MessageSquare, HelpCircle, CircleHelp, Shield } from "lucide-react";
 import { useLocation, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useI18n } from "@/lib/i18n-context";
 import {
@@ -23,6 +24,11 @@ export function AppSidebar() {
   const { t } = useI18n();
   const { isMobile, setOpenMobile } = useSidebar();
 
+  const { data: adminCheck } = useQuery<{ isAdmin: boolean }>({
+    queryKey: ["/api/admin/is-admin"],
+  });
+  const isAdmin = adminCheck?.isAdmin ?? false;
+
   const items = [
     { title: t("nav.dashboard"), url: "/", icon: LayoutDashboard },
     { title: t("nav.expenses"), url: "/expenses", icon: Receipt },
@@ -34,6 +40,7 @@ export function AppSidebar() {
     { title: t("nav.help"), url: "/help", icon: HelpCircle },
     { title: t("nav.faq"), url: "/faq", icon: CircleHelp },
     { title: t("nav.settings"), url: "/settings", icon: Settings },
+    ...(isAdmin ? [{ title: t("nav.adminFeedback"), url: "/admin/feedback", icon: Shield }] : []),
   ];
 
   const initials = user

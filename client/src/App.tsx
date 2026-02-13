@@ -31,6 +31,7 @@ import SharePage from "@/pages/share";
 import FeedbackPage from "@/pages/feedback";
 import HelpPage from "@/pages/help";
 import FaqPage from "@/pages/faq";
+import AdminFeedbackPage from "@/pages/admin-feedback";
 import NotFound from "@/pages/not-found";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -94,6 +95,7 @@ function AuthenticatedRouter() {
       <Route path="/feedback" component={FeedbackPage} />
       <Route path="/help" component={HelpPage} />
       <Route path="/faq" component={FaqPage} />
+      <Route path="/admin/feedback" component={AdminFeedbackPage} />
       <Route component={NotFound} />
     </Switch>
   );
