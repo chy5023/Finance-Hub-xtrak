@@ -44,9 +44,11 @@ export default function StoresPage() {
   const [editStore, setEditStore] = useState<StoreType | null>(null);
   const [formData, setFormData] = useState({ name: "", defaultCategoryId: "" });
 
-  const { data: storesList = [], isLoading } = useQuery<StoreType[]>({
+  const { data: rawStores = [], isLoading } = useQuery<StoreType[]>({
     queryKey: ["/api/stores"],
   });
+
+  const storesList = [...rawStores].sort((a, b) => a.name.localeCompare(b.name));
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ["/api/categories"],

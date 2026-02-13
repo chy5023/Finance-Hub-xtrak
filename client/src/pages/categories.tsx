@@ -48,8 +48,8 @@ export default function CategoriesPage() {
     queryKey: ["/api/categories"],
   });
 
-  const parentCategories = categories.filter(c => !c.parentId);
-  const getChildren = (parentId: string) => categories.filter(c => c.parentId === parentId);
+  const parentCategories = categories.filter(c => !c.parentId).sort((a, b) => a.name.localeCompare(b.name));
+  const getChildren = (parentId: string) => categories.filter(c => c.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name));
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
