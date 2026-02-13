@@ -81,6 +81,7 @@ export const feedback = pgTable("feedback", {
   message: text("message").notNull(),
   attachmentUrl: text("attachment_url"),
   status: varchar("status", { length: 20 }).notNull().default("new"),
+  willingnessToPay: numeric("willingness_to_pay", { precision: 6, scale: 2 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
