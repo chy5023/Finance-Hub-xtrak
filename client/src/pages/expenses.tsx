@@ -34,7 +34,8 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { formatCurrency, CURRENCIES, getCategoryDisplayName } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store } from "lucide-react";
+import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store, Repeat } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { format } from "date-fns";
 import type { Expense, Category, Store as StoreType, ExpenseItem, Subscription, HouseholdMember } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
@@ -74,6 +75,10 @@ export default function ExpensesPage() {
     memberId: "",
     date: format(new Date(), "yyyy-MM-dd"),
     notes: "",
+    isRecurring: false,
+    recurrencePattern: "" as string,
+    recurrenceDay: null as number | null,
+    recurrenceEndDate: "" as string,
   });
 
   const [splitItems, setSplitItems] = useState<SplitItem[]>([]);
@@ -232,6 +237,10 @@ export default function ExpensesPage() {
       memberId: "",
       date: format(new Date(), "yyyy-MM-dd"),
       notes: "",
+      isRecurring: false,
+      recurrencePattern: "",
+      recurrenceDay: null,
+      recurrenceEndDate: "",
     });
     setSplitItems([]);
   }
@@ -253,6 +262,10 @@ export default function ExpensesPage() {
       memberId: expense.memberId || "",
       date: format(new Date(expense.date), "yyyy-MM-dd"),
       notes: expense.notes || "",
+      isRecurring: expense.isRecurring || false,
+      recurrencePattern: expense.recurrencePattern || "",
+      recurrenceDay: expense.recurrenceDay ?? null,
+      recurrenceEndDate: expense.recurrenceEndDate ? format(new Date(expense.recurrenceEndDate), "yyyy-MM-dd") : "",
     });
     if (expense.items && expense.items.length > 0) {
       setSplitItems(expense.items.map(item => ({
@@ -278,6 +291,10 @@ export default function ExpensesPage() {
       memberId: formData.memberId || null,
       date: formData.date,
       notes: formData.notes || null,
+      isRecurring: formData.isRecurring,
+      recurrencePattern: formData.isRecurring ? formData.recurrencePattern : null,
+      recurrenceDay: formData.isRecurring ? formData.recurrenceDay : null,
+      recurrenceEndDate: formData.isRecurring && formData.recurrenceEndDate ? formData.recurrenceEndDate : null,
     };
     if (splitItems.length > 0) {
       payload.items = splitItems.map(si => ({
@@ -372,11 +389,16 @@ export default function ExpensesPage() {
   }
 
   const categoryMap = new Map(categories.map(c => [c.id, c]));
+  const sortedStores = [...stores].sort((a, b) => a.name.localeCompare(b.name));
   const storeMap = new Map(stores.map(s => [s.id, s]));
   const memberMap = new Map(members.map(m => [m.id, m]));
 
-  const parentCats = categories.filter(c => !c.parentId);
-  const getChildCats = (pid: string) => categories.filter(c => c.parentId === pid);
+  const parentCats = categories.filter(c => !c.parentId).sort((a, b) =>
+    getCategoryDisplayName(a.name, a.isDefault, language).localeCompare(getCategoryDisplayName(b.name, b.isDefault, language))
+  );
+  const getChildCats = (pid: string) => categories.filter(c => c.parentId === pid).sort((a, b) =>
+    getCategoryDisplayName(a.name, a.isDefault, language).localeCompare(getCategoryDisplayName(b.name, b.isDefault, language))
+  );
 
   function renderCategoryOptions() {
     const items: JSX.Element[] = [];
@@ -491,6 +513,12 @@ export default function ExpensesPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-medium truncate">{expense.description}</p>
+                      {expense.isRecurring && (
+                        <Badge variant="outline" className="gap-1">
+                          <Repeat className="w-3 h-3" />
+                          {t("expenses.recurring")}
+                        </Badge>
+                      )}
                       {member && <Badge variant="secondary">{member.name}</Badge>}
                       {hasItems && <Badge variant="secondary">{expense.items!.length} items</Badge>}
                     </div>
@@ -603,7 +631,7 @@ export default function ExpensesPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">{t("common.none")}</SelectItem>
-                    {stores.map((s) => (
+                    {sortedStores.map((s) => (
                       <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -745,6 +773,92 @@ export default function ExpensesPage() {
                 required
                 data-testid="input-expense-date"
               />
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="recurring"
+                  checked={formData.isRecurring}
+                  onCheckedChange={(checked) => setFormData(p => ({
+                    ...p,
+                    isRecurring: !!checked,
+                    recurrencePattern: checked ? (p.recurrencePattern || "monthly") : "",
+                    recurrenceDay: checked ? (p.recurrenceDay ?? new Date().getDate()) : null,
+                    recurrenceEndDate: checked ? p.recurrenceEndDate : "",
+                  }))}
+                  data-testid="checkbox-recurring"
+                />
+                <Label htmlFor="recurring" className="flex items-center gap-1.5 cursor-pointer">
+                  <Repeat className="w-3.5 h-3.5" />
+                  {t("expenses.recurring")}
+                </Label>
+              </div>
+
+              {formData.isRecurring && (
+                <div className="rounded-md border p-3 space-y-3 bg-muted/30">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("expenses.recurrencePattern")}</Label>
+                      <Select value={formData.recurrencePattern} onValueChange={(v) => setFormData(p => ({ ...p, recurrencePattern: v }))}>
+                        <SelectTrigger data-testid="select-recurrence-pattern">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="weekly">{t("expenses.weekly")}</SelectItem>
+                          <SelectItem value="biweekly">{t("expenses.biweekly")}</SelectItem>
+                          <SelectItem value="monthly">{t("expenses.monthly")}</SelectItem>
+                          <SelectItem value="quarterly">{t("expenses.quarterly")}</SelectItem>
+                          <SelectItem value="yearly">{t("expenses.yearly")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">{t("expenses.recurrenceDay")}</Label>
+                      {formData.recurrencePattern === "weekly" || formData.recurrencePattern === "biweekly" ? (
+                        <Select value={String(formData.recurrenceDay ?? 1)} onValueChange={(v) => setFormData(p => ({ ...p, recurrenceDay: Number(v) }))}>
+                          <SelectTrigger data-testid="select-recurrence-day">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">{t("expenses.dayMon")}</SelectItem>
+                            <SelectItem value="2">{t("expenses.dayTue")}</SelectItem>
+                            <SelectItem value="3">{t("expenses.dayWed")}</SelectItem>
+                            <SelectItem value="4">{t("expenses.dayThu")}</SelectItem>
+                            <SelectItem value="5">{t("expenses.dayFri")}</SelectItem>
+                            <SelectItem value="6">{t("expenses.daySat")}</SelectItem>
+                            <SelectItem value="0">{t("expenses.daySun")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Select value={String(formData.recurrenceDay ?? 1)} onValueChange={(v) => setFormData(p => ({ ...p, recurrenceDay: Number(v) }))}>
+                          <SelectTrigger data-testid="select-recurrence-day">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="-1">{t("expenses.lastDay")}</SelectItem>
+                            <SelectItem value="1">{t("expenses.firstDay")}</SelectItem>
+                            {Array.from({ length: 27 }, (_, i) => i + 2).map(d => (
+                              <SelectItem key={d} value={String(d)}>{d}.</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("expenses.recurrenceEnd")}</Label>
+                    <Input
+                      type="date"
+                      value={formData.recurrenceEndDate}
+                      onChange={(e) => setFormData(p => ({ ...p, recurrenceEndDate: e.target.value }))}
+                      placeholder={t("expenses.recurrenceEndOptional")}
+                      data-testid="input-recurrence-end"
+                    />
+                    <p className="text-xs text-muted-foreground">{t("expenses.recurrenceEndHint")}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">

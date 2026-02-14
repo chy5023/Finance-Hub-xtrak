@@ -42,6 +42,10 @@ export const expenses = pgTable("expenses", {
   description: text("description").notNull(),
   date: timestamp("date").notNull().defaultNow(),
   notes: text("notes"),
+  isRecurring: boolean("is_recurring").notNull().default(false),
+  recurrencePattern: varchar("recurrence_pattern", { length: 20 }),
+  recurrenceDay: integer("recurrence_day"),
+  recurrenceEndDate: timestamp("recurrence_end_date"),
 });
 
 export const expenseItems = pgTable("expense_items", {
@@ -82,6 +86,7 @@ export const feedback = pgTable("feedback", {
   attachmentUrl: text("attachment_url"),
   status: varchar("status", { length: 20 }).notNull().default("new"),
   willingnessToPay: numeric("willingness_to_pay", { precision: 6, scale: 2 }),
+  deviceInfo: text("device_info"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -110,6 +115,10 @@ export const insertHouseholdMemberSchema = createInsertSchema(householdMembers).
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true }).extend({
   amount: z.string().or(z.number()).transform(val => String(val)),
   date: z.string().or(z.date()).transform(val => typeof val === "string" ? new Date(val) : val),
+  isRecurring: z.boolean().optional().default(false),
+  recurrencePattern: z.string().nullable().optional(),
+  recurrenceDay: z.number().nullable().optional(),
+  recurrenceEndDate: z.string().or(z.date()).nullable().optional().transform(val => val ? (typeof val === "string" ? new Date(val) : val) : null),
 });
 export const insertExpenseItemSchema = createInsertSchema(expenseItems).omit({ id: true }).extend({
   amount: z.string().or(z.number()).transform(val => String(val)),

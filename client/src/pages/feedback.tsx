@@ -82,7 +82,7 @@ export default function FeedbackPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: typeof formData) => {
+    mutationFn: async (data: typeof formData & { deviceInfo?: string }) => {
       const res = await apiRequest("POST", "/api/feedback", data);
       return res.json();
     },
@@ -102,10 +102,34 @@ export default function FeedbackPage() {
     },
   });
 
+  function getDeviceInfo(): string {
+    const ua = navigator.userAgent;
+    const platform = navigator.platform || "";
+    const screenSize = `${window.screen.width}x${window.screen.height}`;
+    let os = "Unknown OS";
+    if (/Windows NT 10/.test(ua)) os = "Windows 10/11";
+    else if (/Windows NT/.test(ua)) os = "Windows";
+    else if (/Mac OS X (\d+[._]\d+)/.test(ua)) os = `macOS ${ua.match(/Mac OS X (\d+[._]\d+)/)?.[1]?.replace(/_/g, ".")}`;
+    else if (/iPhone OS (\d+_\d+)/.test(ua)) os = `iOS ${ua.match(/iPhone OS (\d+_\d+)/)?.[1]?.replace(/_/g, ".")}`;
+    else if (/iPad.*OS (\d+_\d+)/.test(ua)) os = `iPadOS ${ua.match(/OS (\d+_\d+)/)?.[1]?.replace(/_/g, ".")}`;
+    else if (/Android (\d+\.?\d*)/.test(ua)) os = `Android ${ua.match(/Android (\d+\.?\d*)/)?.[1]}`;
+    else if (/Linux/.test(ua)) os = "Linux";
+    else if (/CrOS/.test(ua)) os = "ChromeOS";
+
+    let browser = "Unknown Browser";
+    if (/Edg\//.test(ua)) browser = `Edge ${ua.match(/Edg\/([\d.]+)/)?.[1]}`;
+    else if (/Chrome\/([\d.]+)/.test(ua) && !/Edg\//.test(ua)) browser = `Chrome ${ua.match(/Chrome\/([\d.]+)/)?.[1]}`;
+    else if (/Safari\/([\d.]+)/.test(ua) && !/Chrome/.test(ua)) browser = `Safari ${ua.match(/Version\/([\d.]+)/)?.[1] || ""}`;
+    else if (/Firefox\/([\d.]+)/.test(ua)) browser = `Firefox ${ua.match(/Firefox\/([\d.]+)/)?.[1]}`;
+
+    const isMobile = /Mobile|Android|iPhone|iPad/.test(ua);
+    return `${os} | ${browser} | ${isMobile ? "Mobile" : "Desktop"} | ${screenSize}`;
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!formData.subject.trim() || !formData.message.trim()) return;
-    createMutation.mutate(formData);
+    createMutation.mutate({ ...formData, deviceInfo: getDeviceInfo() });
   }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {

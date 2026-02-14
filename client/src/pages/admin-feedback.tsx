@@ -241,6 +241,11 @@ export default function AdminFeedbackPage() {
                         <span className="text-xs text-muted-foreground">{fb.userEmail}</span>
                       )}
                     </div>
+                    {fb.deviceInfo && (
+                      <p className="text-xs text-muted-foreground mt-1" data-testid={`text-device-info-${fb.id}`}>
+                        {fb.deviceInfo}
+                      </p>
+                    )}
                     <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <span className="text-xs text-muted-foreground">
                         {typeLabel(fb.type)} · {format(new Date(fb.createdAt), "MMM d, yyyy HH:mm")}
