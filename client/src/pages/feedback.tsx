@@ -23,7 +23,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon, Coins } from "lucide-react";
+import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon, Coins, Monitor } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
@@ -257,6 +257,12 @@ export default function FeedbackPage() {
                         </Badge>
                       )}
                     </p>
+                    {fb.deviceInfo && (
+                      <p className="text-xs text-muted-foreground/60 mt-1 flex items-center gap-1" data-testid={`text-device-info-${fb.id}`}>
+                        <Monitor className="w-3 h-3" />
+                        {fb.deviceInfo}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -393,6 +399,15 @@ export default function FeedbackPage() {
                   </Button>
                 </div>
               )}
+            </div>
+
+            <div className="rounded-md border p-3 bg-muted/30 space-y-1" data-testid="device-info-preview">
+              <div className="flex items-center gap-1.5">
+                <Monitor className="w-3.5 h-3.5 text-muted-foreground" />
+                <Label className="text-xs font-medium text-muted-foreground">{t("feedback.deviceInfo")}</Label>
+              </div>
+              <p className="text-xs text-muted-foreground" data-testid="text-device-info">{getDeviceInfo()}</p>
+              <p className="text-xs text-muted-foreground/60">{t("feedback.deviceInfoHint")}</p>
             </div>
 
             <div className="flex justify-end gap-2">
