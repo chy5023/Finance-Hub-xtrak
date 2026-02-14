@@ -192,6 +192,9 @@ function AuthenticatedApp() {
           </header>
           <main className="flex-1 overflow-auto">
             <AuthenticatedRouter />
+            <footer className="py-4 text-center text-xs text-muted-foreground border-t">
+              &copy; 2026 Xtrak. All rights reserved.
+            </footer>
           </main>
         </div>
       </div>
