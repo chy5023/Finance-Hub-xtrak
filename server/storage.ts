@@ -135,7 +135,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getExpenses(userId: string): Promise<Expense[]> {
-    return db.select().from(expenses).where(eq(expenses.userId, userId)).orderBy(desc(expenses.date));
+    return db.select().from(expenses).where(eq(expenses.userId, userId)).orderBy(desc(expenses.date), desc(expenses.createdAt));
   }
 
   async getExpense(id: string): Promise<Expense | undefined> {
