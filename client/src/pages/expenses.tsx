@@ -173,8 +173,8 @@ export default function ExpensesPage() {
       const res = await apiRequest("POST", "/api/categories", data);
       return res.json();
     },
-    onSuccess: (newCat: Category) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
+    onSuccess: async (newCat: Category) => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/categories"] });
       if (newCatTarget === "main") {
         setFormData(p => ({ ...p, categoryId: newCat.id }));
       } else if (typeof newCatTarget === "number") {
@@ -195,8 +195,8 @@ export default function ExpensesPage() {
       const res = await apiRequest("POST", "/api/stores", data);
       return res.json();
     },
-    onSuccess: (newStore: StoreType) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+    onSuccess: async (newStore: StoreType) => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       setFormData(p => ({ ...p, storeId: newStore.id }));
       setShowNewStore(false);
       setNewStoreName("");
@@ -497,51 +497,70 @@ export default function ExpensesPage() {
           <p className="font-medium text-muted-foreground">{t("expenses.noExpenses")}</p>
         </Card>
       ) : (
-        <div className="space-y-2">
-          {filteredExpenses.map((expense) => {
-            const cat = categoryMap.get(expense.categoryId || "");
-            const store = storeMap.get(expense.storeId || "");
-            const member = memberMap.get(expense.memberId || "");
-            const hasItems = expense.items && expense.items.length > 0;
-            return (
-              <Card key={expense.id} className="p-4 flex items-center justify-between gap-4" data-testid={`expense-row-${expense.id}`}>
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div
-                    className="w-3 h-3 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: cat?.color || "#888" }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium truncate">{expense.description}</p>
-                      {expense.isRecurring && (
-                        <Badge variant="outline" className="gap-1">
-                          <Repeat className="w-3 h-3" />
-                          {t("expenses.recurring")}
-                        </Badge>
-                      )}
-                      {member && <Badge variant="secondary">{member.name}</Badge>}
-                      {hasItems && <Badge variant="secondary">{expense.items!.length} items</Badge>}
+        <div className="space-y-0">
+          <div className="sticky top-0 z-30 bg-background border-b px-4 py-2" data-testid="expense-list-header">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-3 flex-shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("expenses.description")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("expenses.store")} · {t("expenses.category")} · {t("expenses.date")} · {t("expenses.currency")}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("expenses.amount")}</span>
+                <div className="w-[4.5rem]" />
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2 pt-2">
+            {filteredExpenses.map((expense) => {
+              const cat = categoryMap.get(expense.categoryId || "");
+              const store = storeMap.get(expense.storeId || "");
+              const member = memberMap.get(expense.memberId || "");
+              const hasItems = expense.items && expense.items.length > 0;
+              return (
+                <Card key={expense.id} className="p-4 flex items-center justify-between gap-4" data-testid={`expense-row-${expense.id}`}>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className="w-3 h-3 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: cat?.color || "#888" }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-medium truncate">{expense.description}</p>
+                        {expense.isRecurring && (
+                          <Badge variant="outline" className="gap-1">
+                            <Repeat className="w-3 h-3" />
+                            {t("expenses.recurring")}
+                          </Badge>
+                        )}
+                        {member && <Badge variant="secondary">{member.name}</Badge>}
+                        {hasItems && <Badge variant="secondary">{expense.items!.length} items</Badge>}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {store && <><Store className="w-3 h-3 inline mr-1" />{store.name} · </>}
+                        {cat ? getCategoryDisplayName(cat.name, cat.isDefault, language) : "—"} · {format(new Date(expense.date), "MMM d, yyyy")} · {expense.currency}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {store && <><Store className="w-3 h-3 inline mr-1" />{store.name} · </>}
-                      {cat ? getCategoryDisplayName(cat.name, cat.isDefault, language) : "—"} · {format(new Date(expense.date), "MMM d, yyyy")} · {expense.currency}
-                    </p>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <span className="text-sm font-semibold">
-                    {formatCurrency(expense.amount, expense.currency)}
-                  </span>
-                  <Button size="icon" variant="ghost" onClick={() => openEditDialog(expense)} data-testid={`button-edit-${expense.id}`}>
-                    <Pencil className="w-3.5 h-3.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={() => setDeleteId(expense.id)} data-testid={`button-delete-${expense.id}`}>
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-sm font-semibold">
+                      {formatCurrency(expense.amount, expense.currency)}
+                    </span>
+                    <Button size="icon" variant="ghost" onClick={() => openEditDialog(expense)} data-testid={`button-edit-${expense.id}`}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => setDeleteId(expense.id)} data-testid={`button-delete-${expense.id}`}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
 
