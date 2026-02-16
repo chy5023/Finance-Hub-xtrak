@@ -962,5 +962,25 @@ If the total doesn't match the sum of items, adjust accordingly.`,
     }
   });
 
+  app.patch("/api/admin/feedback/:id/response", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!isAdmin(userId)) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const responseSchema = z.object({ adminResponse: z.string().min(1).max(5000) });
+      const parsed = responseSchema.parse(req.body);
+      const updated = await storage.updateFeedbackResponse(req.params.id, parsed.adminResponse);
+      if (!updated) return res.status(404).json({ message: "Feedback not found" });
+      res.json(updated);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid response" });
+      }
+      console.error("Error updating feedback response:", error);
+      res.status(500).json({ message: "Failed to save response" });
+    }
+  });
+
   return httpServer;
 }

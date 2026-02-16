@@ -53,6 +53,7 @@ export interface IStorage {
   getFeedback(userId: string): Promise<Feedback[]>;
   getAllFeedback(): Promise<Feedback[]>;
   updateFeedbackStatus(id: string, status: string): Promise<Feedback | undefined>;
+  updateFeedbackResponse(id: string, adminResponse: string): Promise<Feedback | undefined>;
   createFeedback(data: InsertFeedback): Promise<Feedback>;
 
   getReferralCode(userId: string): Promise<ReferralCode | undefined>;
@@ -213,6 +214,11 @@ export class DatabaseStorage implements IStorage {
 
   async updateFeedbackStatus(id: string, status: string): Promise<Feedback | undefined> {
     const [fb] = await db.update(feedback).set({ status }).where(eq(feedback.id, id)).returning();
+    return fb;
+  }
+
+  async updateFeedbackResponse(id: string, adminResponse: string): Promise<Feedback | undefined> {
+    const [fb] = await db.update(feedback).set({ adminResponse, adminRespondedAt: new Date() }).where(eq(feedback.id, id)).returning();
     return fb;
   }
 
