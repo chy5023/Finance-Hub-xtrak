@@ -8,14 +8,18 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "light",
+  theme: "dark",
   toggleTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
-      return (localStorage.getItem("expense-theme") as Theme) || "dark";
+      const explicitChoice = localStorage.getItem("expense-theme-chosen");
+      if (explicitChoice === "true") {
+        return (localStorage.getItem("expense-theme") as Theme) || "dark";
+      }
+      return "dark";
     }
     return "dark";
   });
@@ -30,7 +34,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("expense-theme", theme);
   }, [theme]);
 
-  const toggleTheme = () => setTheme(prev => prev === "light" ? "dark" : "light");
+  const toggleTheme = () => {
+    localStorage.setItem("expense-theme-chosen", "true");
+    setTheme(prev => prev === "light" ? "dark" : "light");
+  };
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

@@ -882,6 +882,7 @@ If the total doesn't match the sum of items, adjust accordingly.`,
     message: z.string().min(1).max(2000),
     attachmentUrl: z.string().max(2_000_000).nullable().optional(),
     willingnessToPay: z.string().or(z.number()).nullable().optional().transform(val => val != null ? String(val) : null),
+    deviceInfo: z.string().max(500).nullable().optional(),
   });
 
   app.get("/api/feedback", isAuthenticated, async (req: any, res) => {

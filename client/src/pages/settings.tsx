@@ -19,14 +19,16 @@ import { SUPPORTED_LANGUAGES, CURRENCIES } from "@/lib/i18n";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Save, Plus, Trash2, Users, UserPlus } from "lucide-react";
+import { Save, Plus, Trash2, Users, UserPlus, Sun, Moon } from "lucide-react";
 import type { UserPreferences, Subscription, HouseholdMember } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+import { useTheme } from "@/lib/theme-provider";
 
 export default function SettingsPage() {
   const { t, language, setLanguage, currency, setCurrency } = useI18n();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { theme, toggleTheme } = useTheme();
   const [selectedLang, setSelectedLang] = useState(language);
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
 
@@ -169,7 +171,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="border-t pt-6 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>{t("settings.language")}</Label>
               <Select value={selectedLang} onValueChange={setSelectedLang}>
@@ -199,6 +201,18 @@ export default function SettingsPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>{t("settings.theme")}</Label>
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2"
+                onClick={toggleTheme}
+                data-testid="button-theme-toggle"
+              >
+                {theme === "dark" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                {theme === "dark" ? t("settings.themeDark") : t("settings.themeLight")}
+              </Button>
             </div>
           </div>
           <div className="flex justify-end">
