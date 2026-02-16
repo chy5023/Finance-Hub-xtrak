@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { MessageSquare, Lightbulb, HelpCircle, Coins, User, Image as ImageIcon, Filter, Shield, Monitor, Smartphone } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { MessageSquare, Lightbulb, HelpCircle, Coins, User, Image as ImageIcon, Filter, Shield, Monitor, Smartphone, Reply, Send } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
@@ -35,6 +36,8 @@ export default function AdminFeedbackPage() {
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
 
   const { data: feedbackList = [], isLoading, error } = useQuery<AdminFeedback[]>({
     queryKey: ["/api/admin/feedback"],
@@ -54,6 +57,27 @@ export default function AdminFeedbackPage() {
       toast({ title: t("common.error"), description: error.message, variant: "destructive" });
     },
   });
+
+  const replyMutation = useMutation({
+    mutationFn: async ({ id, adminResponse }: { id: string; adminResponse: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/feedback/${id}/response`, { adminResponse });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/feedback"] });
+      setReplyingTo(null);
+      setReplyText("");
+      toast({ title: t("admin.replySent") });
+    },
+    onError: (error: Error) => {
+      toast({ title: t("common.error"), description: error.message, variant: "destructive" });
+    },
+  });
+
+  function openReply(fb: AdminFeedback) {
+    setReplyingTo(fb.id);
+    setReplyText(fb.adminResponse || "");
+  }
 
   if (error && !isLoading) {
     return (
@@ -262,6 +286,62 @@ export default function AdminFeedbackPage() {
                         </Badge>
                       )}
                     </div>
+                    {fb.adminResponse && replyingTo !== fb.id && (
+                      <div className="mt-3 rounded-md border p-3 bg-muted/30" data-testid={`text-admin-response-${fb.id}`}>
+                        <p className="text-xs font-medium text-muted-foreground mb-1">{t("feedback.adminResponse")}</p>
+                        <p className="text-sm whitespace-pre-wrap">{fb.adminResponse}</p>
+                        {fb.adminRespondedAt && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {format(new Date(fb.adminRespondedAt), "MMM d, yyyy HH:mm")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {replyingTo === fb.id ? (
+                      <div className="mt-3 space-y-2" data-testid={`reply-form-${fb.id}`}>
+                        <Textarea
+                          placeholder={t("admin.replyPlaceholder")}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          rows={3}
+                          maxLength={5000}
+                          data-testid={`input-reply-${fb.id}`}
+                        />
+                        <div className="flex items-center gap-2 justify-end flex-wrap">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setReplyingTo(null); setReplyText(""); }}
+                            data-testid={`button-cancel-reply-${fb.id}`}
+                          >
+                            {t("expenses.cancel")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={!replyText.trim() || replyMutation.isPending}
+                            onClick={() => replyMutation.mutate({ id: fb.id, adminResponse: replyText.trim() })}
+                            className="gap-1.5"
+                            data-testid={`button-send-reply-${fb.id}`}
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            {replyMutation.isPending ? t("common.loading") : (fb.adminResponse ? t("admin.replyUpdate") : t("admin.replySend"))}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openReply(fb)}
+                          className="gap-1.5"
+                          data-testid={`button-reply-${fb.id}`}
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                          {fb.adminResponse ? t("admin.replyUpdate") : t("admin.reply")}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex-shrink-0">

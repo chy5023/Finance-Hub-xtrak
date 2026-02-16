@@ -23,7 +23,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon, Coins, Monitor } from "lucide-react";
+import { Plus, MessageSquare, Lightbulb, HelpCircle, Paperclip, X, Image as ImageIcon, Coins, Monitor, Reply } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
@@ -262,6 +262,20 @@ export default function FeedbackPage() {
                         <Monitor className="w-3 h-3" />
                         {fb.deviceInfo}
                       </p>
+                    )}
+                    {fb.adminResponse && (
+                      <div className="mt-3 rounded-md border p-3 bg-muted/30" data-testid={`text-admin-response-${fb.id}`}>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <Reply className="w-3.5 h-3.5 text-muted-foreground" />
+                          <p className="text-xs font-medium text-muted-foreground">{t("feedback.adminResponse")}</p>
+                        </div>
+                        <p className="text-sm whitespace-pre-wrap">{fb.adminResponse}</p>
+                        {fb.adminRespondedAt && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {format(new Date(fb.adminRespondedAt), "MMM d, yyyy HH:mm")}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
