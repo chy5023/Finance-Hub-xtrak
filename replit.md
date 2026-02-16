@@ -54,8 +54,8 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 - QR code sharing: generate/download QR code to share the app link for mobile access
 - Default currency: CHF
 - Referral program: unique referral code per user, new users enter code for 30-day extended trial (instead of 7), referrer earns credit when referred user stays subscribed 3+ months
-- Feedback & Support system: ticket numbering (FR####/FB####/SP####), image attachments with compression, status workflow (New → Under Review → In Progress → Resolved → Closed)
-- Dark mode support
+- Feedback & Support system: ticket numbering (FR####/FB####/SP####), image attachments with compression, status workflow (New → Under Review → In Progress → Resolved → Closed), admin reply feature (in-app responses visible to users), device info capture
+- Dark mode support (default for new users, toggleable in Settings)
 - Responsive design
 
 ## API Endpoints
@@ -80,6 +80,7 @@ All protected by isAuthenticated middleware:
 - GET /api/admin/is-admin - Check if current user is admin
 - GET /api/admin/feedback - Get all feedback from all users (admin only)
 - PATCH /api/admin/feedback/:id/status - Update feedback status (admin only)
+- PATCH /api/admin/feedback/:id/response - Add/update admin reply to feedback (admin only)
 - GET /api/referral/my-code - Get/generate user's referral code and list of referrals
 - POST /api/referral/apply - Apply a referral code (extends trial to 30 days)
 - GET /api/referral/status - Check if user has already applied a referral code
