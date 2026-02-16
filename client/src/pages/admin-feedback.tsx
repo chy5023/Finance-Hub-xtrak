@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n-context";
 import { useToast } from "@/hooks/use-toast";
-import { MessageSquare, Lightbulb, HelpCircle, Coins, User, Image as ImageIcon, Filter, Shield } from "lucide-react";
+import { MessageSquare, Lightbulb, HelpCircle, Coins, User, Image as ImageIcon, Filter, Shield, Monitor, Smartphone } from "lucide-react";
 import { format } from "date-fns";
 import type { Feedback } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
@@ -242,9 +242,14 @@ export default function AdminFeedbackPage() {
                       )}
                     </div>
                     {fb.deviceInfo && (
-                      <p className="text-xs text-muted-foreground mt-1" data-testid={`text-device-info-${fb.id}`}>
-                        {fb.deviceInfo}
-                      </p>
+                      <div className="flex items-center gap-1.5 mt-1.5" data-testid={`text-device-info-${fb.id}`}>
+                        {fb.deviceInfo.toLowerCase().includes("mobile") ? (
+                          <Smartphone className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                        ) : (
+                          <Monitor className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                        )}
+                        <span className="text-xs text-muted-foreground">{fb.deviceInfo}</span>
+                      </div>
                     )}
                     <div className="flex items-center gap-2 mt-2 flex-wrap">
                       <span className="text-xs text-muted-foreground">
