@@ -187,7 +187,7 @@ export default function FeedbackPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-4 space-y-4">
         <h1 className="text-2xl font-serif font-bold">{t("feedback.title")}</h1>
         <div className="space-y-2">
           {[1, 2, 3].map(i => <Skeleton key={i} className="h-24 w-full" />)}
@@ -197,7 +197,7 @@ export default function FeedbackPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-serif font-bold" data-testid="text-feedback-title">{t("feedback.title")}</h1>
@@ -210,13 +210,13 @@ export default function FeedbackPage() {
       </div>
 
       {feedbackList.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center py-16">
+        <Card className="flex flex-col items-center justify-center py-10">
           <MessageSquare className="w-12 h-12 text-muted-foreground/40 mb-4" />
           <p className="font-medium text-muted-foreground">{t("feedback.noFeedback")}</p>
           <p className="text-sm text-muted-foreground mt-1">{t("feedback.noFeedbackDesc")}</p>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {feedbackList.map((fb) => (
             <Card key={fb.id} className="p-4" data-testid={`feedback-row-${fb.id}`}>
               <div className="flex items-start justify-between gap-3">

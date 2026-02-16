@@ -126,7 +126,7 @@ export default function AdminFeedbackPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-4 space-y-4">
         <h1 className="text-2xl font-serif font-bold">{t("admin.feedbackTitle")}</h1>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 w-full" />)}
@@ -139,7 +139,7 @@ export default function AdminFeedbackPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <div>
         <h1 className="text-2xl font-serif font-bold" data-testid="text-admin-feedback-title">
           {t("admin.feedbackTitle")}
@@ -198,12 +198,12 @@ export default function AdminFeedbackPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center py-16">
+        <Card className="flex flex-col items-center justify-center py-10">
           <MessageSquare className="w-12 h-12 text-muted-foreground/40 mb-4" />
           <p className="font-medium text-muted-foreground">{t("admin.noResults")}</p>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {filtered.map((fb) => (
             <Card key={fb.id} className="p-4" data-testid={`admin-feedback-row-${fb.id}`}>
               <div className="flex items-start justify-between gap-3">

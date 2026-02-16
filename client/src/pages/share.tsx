@@ -107,12 +107,12 @@ export default function SharePage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <h1 className="text-2xl font-serif font-bold" data-testid="text-share-title">{t("share.title")}</h1>
       <p className="text-muted-foreground">{t("share.description")}</p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="p-6 flex flex-col items-center space-y-6">
+        <Card className="p-4 flex flex-col items-center space-y-4">
           <div
             ref={qrRef}
             className="bg-white p-6 rounded-md"
@@ -141,10 +141,10 @@ export default function SharePage() {
           </div>
         </Card>
 
-        <div className="space-y-6">
-          <Card className="p-6 space-y-4">
+        <div className="space-y-4">
+          <Card className="p-4 space-y-4">
             <h3 className="font-semibold">{t("share.howToUse")}</h3>
-            <div className="space-y-3">
+            <div className="space-y-2">
               <div className="flex items-start gap-3">
                 <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary text-primary-foreground text-sm font-medium flex-shrink-0">1</div>
                 <p className="text-sm text-muted-foreground">{t("share.step1")}</p>
@@ -176,7 +176,7 @@ export default function SharePage() {
         </div>
       </div>
 
-      <Card className="p-6 space-y-4">
+      <Card className="p-4 space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex items-center justify-center w-10 h-10 rounded-md bg-primary/10 flex-shrink-0">
             <Gift className="w-5 h-5 text-primary" />

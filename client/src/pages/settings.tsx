@@ -138,7 +138,7 @@ export default function SettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-4 space-y-4">
         <h1 className="text-2xl font-serif font-bold">{t("settings.title")}</h1>
         <Skeleton className="h-48" />
       </div>
@@ -146,10 +146,10 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <h1 className="text-2xl font-serif font-bold" data-testid="text-settings-title">{t("settings.title")}</h1>
 
-      <Card className="p-5 space-y-6">
+      <Card className="p-4 space-y-4">
         <div>
           <h3 className="font-semibold mb-4">{t("settings.profile")}</h3>
           <div className="flex items-center gap-4">

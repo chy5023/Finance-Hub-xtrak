@@ -147,7 +147,7 @@ export default function CategoriesPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-4 space-y-4">
         <h1 className="text-2xl font-serif font-bold">{t("categories.title")}</h1>
         <div className="space-y-4">
           {[1, 2, 3].map(i => <Skeleton key={i} className="h-24" />)}
@@ -157,7 +157,7 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-categories-title">{t("categories.title")}</h1>
         <Button onClick={() => openAdd()} className="gap-2" data-testid="button-add-category">
@@ -167,12 +167,12 @@ export default function CategoriesPage() {
       </div>
 
       {categories.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center py-16">
+        <Card className="flex flex-col items-center justify-center py-10">
           <FolderOpen className="w-12 h-12 text-muted-foreground/40 mb-4" />
           <p className="font-medium text-muted-foreground">{t("categories.noCategories")}</p>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {parentCategories.map((cat) => {
             const children = getChildren(cat.id);
             return (

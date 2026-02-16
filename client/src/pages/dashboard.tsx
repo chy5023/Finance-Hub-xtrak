@@ -181,7 +181,7 @@ export default function DashboardPage() {
 
   if (expensesLoading) {
     return (
-      <div className="p-4 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-4 space-y-4">
         <h1 className="text-2xl font-serif font-bold">{t("dashboard.title")}</h1>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map(i => (
@@ -206,7 +206,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-dashboard-title">{t("dashboard.title")}</h1>
         <div className="flex items-center gap-2 flex-wrap">

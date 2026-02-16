@@ -32,13 +32,13 @@ export default function FaqPage() {
   const { t } = useI18n();
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-3 sm:p-4 space-y-4">
       <div>
         <h1 className="text-2xl font-serif font-bold" data-testid="text-faq-title">{t("faq.title")}</h1>
         <p className="text-sm text-muted-foreground mt-1" data-testid="text-faq-subtitle">{t("faq.subtitle")}</p>
       </div>
 
-      <Card className="p-4 sm:p-6">
+      <Card className="p-3 sm:p-4">
         <Accordion type="single" collapsible className="w-full">
           {faqItems.map((item, index) => (
             <AccordionItem
