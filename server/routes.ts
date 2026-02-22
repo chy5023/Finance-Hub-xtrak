@@ -55,19 +55,28 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
 
+  // ---- ONE-TIME DATA MIGRATION (admin only) ----
+  app.post("/api/admin/migrate-data", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (!isAdmin(userId)) {
+        return res.status(403).json({ message: "Admin only" });
+      }
+      const { migrateData } = await import("./migrate-data");
+      const result = await migrateData();
+      console.log("[MIGRATION]", result);
+      res.json({ result });
+    } catch (error: any) {
+      console.error("[MIGRATION ERROR]", error);
+      res.status(500).json({ message: error.message });
+    }
+  });
+
   // ---- EXPENSES ----
   app.get("/api/expenses", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      console.log(`[DEBUG] getExpenses called for userId: ${userId}, type: ${typeof userId}`);
       const items = await storage.getExpenses(userId);
-      console.log(`[DEBUG] getExpenses returned ${items.length} items for userId: ${userId}`);
-      if (items.length === 0) {
-        const { sql: rawSql } = await import("drizzle-orm");
-        const { db: rawDb } = await import("./db");
-        const result = await rawDb.execute(rawSql`SELECT COUNT(*) as cnt FROM expenses WHERE user_id = ${userId}`);
-        console.log(`[DEBUG] Raw SQL count for userId ${userId}:`, JSON.stringify(result));
-      }
       const withItems = await Promise.all(
         items.map(async (exp) => {
           const expItems = await storage.getExpenseItems(exp.id);
