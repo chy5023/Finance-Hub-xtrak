@@ -145,6 +145,15 @@ const port = parseInt(process.env.PORT || "5000", 10);
 
   initStripe().catch(err => console.error('Stripe init error:', err));
 
+  // One-time data migration from dev to production
+  if (process.env.NODE_ENV === "production") {
+    import("./migrate-data").then(({ migrateData }) => {
+      migrateData()
+        .then(result => console.log("[MIGRATION]", result))
+        .catch(err => console.error("[MIGRATION ERROR]", err));
+    }).catch(err => console.error("[MIGRATION IMPORT ERROR]", err));
+  }
+
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
