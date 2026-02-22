@@ -1,6 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { serveStatic } from "./static";
+import { serveStaticFiles, serveStaticFallback } from "./static";
 import { createServer } from "http";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
@@ -129,7 +129,7 @@ const port = parseInt(process.env.PORT || "5000", 10);
 
 (async () => {
   if (process.env.NODE_ENV === "production") {
-    serveStatic(app);
+    serveStaticFiles(app);
   }
 
   httpServer.listen(
@@ -160,7 +160,9 @@ const port = parseInt(process.env.PORT || "5000", 10);
     return res.status(status).json({ message });
   });
 
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV === "production") {
+    serveStaticFallback(app);
+  } else {
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
   }
