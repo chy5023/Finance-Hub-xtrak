@@ -55,6 +55,10 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
 
+  app.get("/api/health", (_req, res) => {
+    res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xtrak Health</title></head><body style="font-family:system-ui;padding:20px;text-align:center;"><h2 style="color:#0d9488;">Xtrak is running</h2><p>Server time: ${new Date().toISOString()}</p><p>If you can see this page, the server is reachable from your device.</p><p><a href="/" style="color:#0d9488;">Go to app</a></p></body></html>`);
+  });
+
   // ---- ONE-TIME DATA MIGRATION (admin only) ----
   app.post("/api/admin/migrate-data", isAuthenticated, async (req: any, res) => {
     try {
