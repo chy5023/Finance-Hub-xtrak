@@ -37,8 +37,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Receipt, Search, Camera, X, Store, Repeat } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { format } from "date-fns";
-import type { Expense, Category, Store as StoreType, ExpenseItem, Subscription, HouseholdMember } from "@shared/schema";
+import type { Expense, Category, Store as StoreType, ExpenseItem, HouseholdMember } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+import { useSubscriptionStatus } from "@/hooks/use-subscription";
+import { SubscriptionBanner } from "@/components/subscription-banner";
 
 type ExpenseWithItems = Expense & { items?: ExpenseItem[] };
 
@@ -97,9 +99,7 @@ export default function ExpensesPage() {
     queryKey: ["/api/stores"],
   });
 
-  const { data: subscription } = useQuery<Subscription>({
-    queryKey: ["/api/subscription"],
-  });
+  const { subscription, canWrite } = useSubscriptionStatus();
 
   const { data: members = [] } = useQuery<HouseholdMember[]>({
     queryKey: ["/api/household-members"],
@@ -491,16 +491,18 @@ export default function ExpensesPage() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-expenses-title">{t("expenses.title")}</h1>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="outline" className="gap-2" onClick={() => { openAddDialog(); setTimeout(() => fileInputRef.current?.click(), 300); }} data-testid="button-scan-receipt-top">
+          <Button variant="outline" className="gap-2" onClick={() => { openAddDialog(); setTimeout(() => fileInputRef.current?.click(), 300); }} disabled={!canWrite} data-testid="button-scan-receipt-top">
             <Camera className="w-4 h-4" />
             <span className="hidden sm:inline">{t("expenses.scanReceipt")}</span>
           </Button>
-          <Button onClick={openAddDialog} className="gap-2" data-testid="button-add-expense">
+          <Button onClick={openAddDialog} className="gap-2" disabled={!canWrite} data-testid="button-add-expense">
             <Plus className="w-4 h-4" />
             {t("expenses.add")}
           </Button>
         </div>
       </div>
+
+      {!canWrite && <SubscriptionBanner />}
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">

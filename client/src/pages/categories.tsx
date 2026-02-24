@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, FolderOpen, ChevronRight } from "lucide-react";
 import type { Category } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+import { useSubscriptionStatus } from "@/hooks/use-subscription";
+import { SubscriptionBanner } from "@/components/subscription-banner";
 
 const PRESET_COLORS = [
   "#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6",
@@ -38,6 +40,7 @@ const PRESET_COLORS = [
 export default function CategoriesPage() {
   const { t, language } = useI18n();
   const { toast } = useToast();
+  const { canWrite } = useSubscriptionStatus();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editCat, setEditCat] = useState<Category | null>(null);
@@ -160,11 +163,13 @@ export default function CategoriesPage() {
     <div className="p-3 sm:p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-categories-title">{t("categories.title")}</h1>
-        <Button onClick={() => openAdd()} className="gap-2" data-testid="button-add-category">
+        <Button onClick={() => openAdd()} className="gap-2" disabled={!canWrite} data-testid="button-add-category">
           <Plus className="w-4 h-4" />
           {t("categories.add")}
         </Button>
       </div>
+
+      {!canWrite && <SubscriptionBanner />}
 
       {categories.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-10">
@@ -198,6 +203,7 @@ export default function CategoriesPage() {
                       variant="ghost"
                       onClick={() => openAdd(cat.id)}
                       title={t("categories.addSub")}
+                      disabled={!canWrite}
                       data-testid={`button-add-sub-${cat.id}`}
                     >
                       <Plus className="w-3.5 h-3.5" />

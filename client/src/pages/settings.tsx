@@ -20,9 +20,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Save, Plus, Trash2, Users, UserPlus, Sun, Moon } from "lucide-react";
-import type { UserPreferences, Subscription, HouseholdMember } from "@shared/schema";
+import type { UserPreferences, HouseholdMember } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
 import { useTheme } from "@/lib/theme-provider";
+import { useSubscriptionStatus } from "@/hooks/use-subscription";
 
 export default function SettingsPage() {
   const { t, language, setLanguage, currency, setCurrency } = useI18n();
@@ -41,9 +42,7 @@ export default function SettingsPage() {
     queryKey: ["/api/preferences"],
   });
 
-  const { data: subscription } = useQuery<Subscription>({
-    queryKey: ["/api/subscription"],
-  });
+  const { subscription, canWrite } = useSubscriptionStatus();
 
   const { data: members = [], isLoading: membersLoading } = useQuery<HouseholdMember[]>({
     queryKey: ["/api/household-members"],
@@ -277,7 +276,7 @@ export default function SettingsPage() {
           )}
 
           {(canAddPartner || canAddChild) && !showAddMember && (
-            <Button variant="outline" className="gap-2" onClick={() => setShowAddMember(true)} data-testid="button-add-member">
+            <Button variant="outline" className="gap-2" onClick={() => setShowAddMember(true)} disabled={!canWrite} data-testid="button-add-member">
               <Plus className="w-4 h-4" />
               {t("household.addMember")}
             </Button>

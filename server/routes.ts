@@ -17,6 +17,49 @@ function isAdmin(userId: string): boolean {
   return ADMIN_USER_IDS.includes(userId);
 }
 
+async function hasActiveSubscription(userId: string): Promise<boolean> {
+  let sub = await storage.getSubscription(userId);
+  if (!sub) {
+    const trialStart = new Date();
+    const trialEnd = new Date(trialStart);
+    trialEnd.setDate(trialEnd.getDate() + 7);
+    sub = await storage.createSubscription({
+      userId,
+      plan: "trial",
+      status: "active",
+      trialStartDate: trialStart,
+      trialEndDate: trialEnd,
+    });
+  }
+
+  if (sub.plan === "trial" && sub.status === "active") {
+    if (sub.trialEndDate && new Date(sub.trialEndDate) < new Date()) {
+      await storage.updateSubscription(userId, { status: "expired" });
+      return false;
+    }
+    return true;
+  }
+
+  if (sub.plan !== "trial" && sub.status === "active") {
+    return true;
+  }
+
+  return false;
+}
+
+async function requireActiveSubscription(req: any, res: any, next: any) {
+  try {
+    const userId = req.user.claims.sub;
+    const active = await hasActiveSubscription(userId);
+    if (!active) {
+      return res.status(403).json({ message: "subscription_required" });
+    }
+    next();
+  } catch (error) {
+    return res.status(500).json({ message: "Failed to check subscription" });
+  }
+}
+
 const createExpenseSchema = insertExpenseSchema.omit({ userId: true });
 const updateExpenseSchema = createExpenseSchema.partial();
 
@@ -94,7 +137,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/expenses", isAuthenticated, async (req: any, res) => {
+  app.post("/api/expenses", isAuthenticated, requireActiveSubscription, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { items: splitItems, ...expenseData } = req.body;
@@ -246,7 +289,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/categories", isAuthenticated, async (req: any, res) => {
+  app.post("/api/categories", isAuthenticated, requireActiveSubscription, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const parsed = createCategorySchema.parse(req.body);
@@ -348,7 +391,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/stores", isAuthenticated, async (req: any, res) => {
+  app.post("/api/stores", isAuthenticated, requireActiveSubscription, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const parsed = createStoreSchema.parse(req.body);
@@ -415,7 +458,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/household-members", isAuthenticated, async (req: any, res) => {
+  app.post("/api/household-members", isAuthenticated, requireActiveSubscription, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const parsed = createMemberSchema.parse(req.body);
@@ -547,7 +590,7 @@ export async function registerRoutes(
   });
 
   // ---- RECEIPT SCANNING ----
-  app.post("/api/receipts/scan", isAuthenticated, async (req: any, res) => {
+  app.post("/api/receipts/scan", isAuthenticated, requireActiveSubscription, async (req: any, res) => {
     try {
       const { image } = req.body;
       if (!image) {

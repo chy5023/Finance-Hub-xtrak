@@ -35,10 +35,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Store } from "lucide-react";
 import type { Store as StoreType, Category } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/auth-utils";
+import { useSubscriptionStatus } from "@/hooks/use-subscription";
+import { SubscriptionBanner } from "@/components/subscription-banner";
 
 export default function StoresPage() {
   const { t, language } = useI18n();
   const { toast } = useToast();
+  const { canWrite } = useSubscriptionStatus();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editStore, setEditStore] = useState<StoreType | null>(null);
@@ -163,11 +166,13 @@ export default function StoresPage() {
     <div className="p-3 sm:p-4 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-stores-title">{t("stores.title")}</h1>
-        <Button onClick={openAdd} className="gap-2" data-testid="button-add-store">
+        <Button onClick={openAdd} className="gap-2" disabled={!canWrite} data-testid="button-add-store">
           <Plus className="w-4 h-4" />
           {t("stores.add")}
         </Button>
       </div>
+
+      {!canWrite && <SubscriptionBanner />}
 
       {storesList.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-10">

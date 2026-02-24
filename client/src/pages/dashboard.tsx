@@ -9,6 +9,8 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import type { Expense, Category, Store } from "@shared/schema";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { useSubscriptionStatus } from "@/hooks/use-subscription";
+import { SubscriptionBanner } from "@/components/subscription-banner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 
@@ -85,6 +87,7 @@ function exportCSV(expenses: Expense[], categories: Category[], stores: Store[],
 
 export default function DashboardPage() {
   const { t, currency, language } = useI18n();
+  const { canWrite } = useSubscriptionStatus();
   const [period, setPeriod] = useState<Period>("thisMonth");
   const [chartView, setChartView] = useState<ChartView>("category");
 
@@ -207,6 +210,8 @@ export default function DashboardPage() {
 
   return (
     <div className="p-3 sm:p-4 space-y-4">
+      {!canWrite && <SubscriptionBanner />}
+
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h1 className="text-2xl font-serif font-bold" data-testid="text-dashboard-title">{t("dashboard.title")}</h1>
         <div className="flex items-center gap-2 flex-wrap">
