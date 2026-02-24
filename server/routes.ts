@@ -580,17 +580,23 @@ Available stores: ${storeNames}
 Return JSON with this exact structure:
 {
   "store": "detected store name or null",
-  "total": "total amount as number",
+  "total": "total amount as number (the final amount paid)",
   "currency": "3-letter currency code like CHF, EUR etc",
   "date": "date in YYYY-MM-DD format or null",
   "items": [
-    { "description": "item description", "amount": "amount as number", "category": "best matching category name", "note": "optional note" }
+    { "description": "item description", "amount": "amount as number (negative for discounts/rebates)", "category": "best matching category name", "note": "optional note" }
   ]
 }
 
+IMPORTANT - Discount/Rebate handling:
+- Receipts often show discounts, rebates, or promotions. These appear with keywords like: Rabatt, Rebais, Rabais, Remise, Réduction, Discount, Aktion, Promo, %, Bon, Gutschein, Sconto, Descuento, Abzug, Vergünstigung, CUMULUS, Supercard.
+- Discount items MUST have a NEGATIVE amount (e.g., -2.50).
+- Even if the receipt prints the discount as a positive number (e.g., "Rabais 2.50" without a minus sign), you must return it as -2.50.
+- The sum of all item amounts (including negative discounts) should equal the total.
+- If the sum of items exceeds the receipt total (TOTAL, SOMME, SUMME, etc.), check for items that are discounts and make them negative.
+
 If you can identify individual items on the receipt, list them. If not, create a single item for the total.
-Match store names to the available stores list. Match categories to the available categories list.
-If the total doesn't match the sum of items, adjust accordingly.`,
+Match store names to the available stores list. Match categories to the available categories list.`,
           },
           {
             role: "user",
