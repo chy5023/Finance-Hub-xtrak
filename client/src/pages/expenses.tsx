@@ -609,7 +609,6 @@ export default function ExpensesPage() {
                 <Input
                   type="number"
                   step="0.01"
-                  min="0"
                   placeholder="0.00"
                   value={formData.amount}
                   onChange={(e) => setFormData(p => ({ ...p, amount: e.target.value }))}
@@ -933,7 +932,6 @@ export default function ExpensesPage() {
                             <Input
                               type="number"
                               step="0.01"
-                              min="0"
                               className="flex-1 min-w-0"
                               placeholder={t("expenses.amount")}
                               value={item.amount}
