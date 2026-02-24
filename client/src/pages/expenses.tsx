@@ -65,6 +65,8 @@ export default function ExpensesPage() {
   const [newCatTarget, setNewCatTarget] = useState<"main" | number>("main");
   const [showNewStore, setShowNewStore] = useState(false);
   const [newStoreName, setNewStoreName] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState<ExpenseWithItems | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<any>(null);
 
   const [formData, setFormData] = useState({
     amount: "",
@@ -280,8 +282,7 @@ export default function ExpensesPage() {
     setDialogOpen(true);
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function buildPayload() {
     const payload: any = {
       amount: formData.amount,
       currency: formData.currency,
@@ -304,10 +305,38 @@ export default function ExpensesPage() {
         note: si.note || null,
       }));
     }
+    return payload;
+  }
+
+  function findDuplicate(payload: any): ExpenseWithItems | undefined {
+    if (editExpense) return undefined;
+    const amt = parseFloat(payload.amount);
+    return expenses.find(ex => {
+      const sameAmount = Math.abs(parseFloat(String(ex.amount)) - amt) < 0.01;
+      const sameDate = ex.date === payload.date;
+      const sameStore = payload.storeId && ex.storeId === payload.storeId;
+      const sameDesc = payload.description && ex.description?.toLowerCase() === payload.description.toLowerCase();
+      return sameAmount && sameDate && (sameStore || sameDesc);
+    });
+  }
+
+  function submitPayload(payload: any) {
     if (editExpense) {
       updateMutation.mutate({ id: editExpense.id, data: payload });
     } else {
       createMutation.mutate(payload);
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const payload = buildPayload();
+    const duplicate = findDuplicate(payload);
+    if (duplicate) {
+      setDuplicateWarning(duplicate);
+      setPendingPayload(payload);
+    } else {
+      submitPayload(payload);
     }
   }
 
@@ -1014,6 +1043,37 @@ export default function ExpensesPage() {
               data-testid="button-confirm-delete"
             >
               {deleteMutation.isPending ? t("common.loading") : t("expenses.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!duplicateWarning} onOpenChange={() => { setDuplicateWarning(null); setPendingPayload(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle data-testid="text-duplicate-warning-title">{t("expenses.duplicateWarning")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("expenses.duplicateDescription")}
+              {duplicateWarning && (
+                <span className="block mt-2 font-medium text-foreground">
+                  {duplicateWarning.description || duplicateWarning.notes || ""} — {formatCurrency(duplicateWarning.amount, duplicateWarning.currency)} ({duplicateWarning.date})
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-duplicate" onClick={() => { setDuplicateWarning(null); setPendingPayload(null); }}>
+              {t("expenses.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="button-confirm-duplicate"
+              onClick={() => {
+                if (pendingPayload) submitPayload(pendingPayload);
+                setDuplicateWarning(null);
+                setPendingPayload(null);
+              }}
+            >
+              {t("expenses.saveAnyway")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
