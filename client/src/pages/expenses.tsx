@@ -819,13 +819,63 @@ export default function ExpensesPage() {
 
             <div className="space-y-2">
               <Label>{t("expenses.date")}</Label>
-              <Input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData(p => ({ ...p, date: e.target.value }))}
-                required
-                data-testid="input-expense-date"
-              />
+              <div className="flex gap-2">
+                <div className="w-[90px]">
+                  <Input
+                    type="number"
+                    min="2020"
+                    max="2099"
+                    placeholder="YYYY"
+                    value={formData.date ? formData.date.split("-")[0] : ""}
+                    onChange={(e) => {
+                      const parts = (formData.date || "--").split("-");
+                      parts[0] = e.target.value;
+                      setFormData(p => ({ ...p, date: parts.join("-") }));
+                    }}
+                    data-testid="input-expense-date-year"
+                  />
+                </div>
+                <div className="flex-1">
+                  <Select
+                    value={formData.date ? formData.date.split("-")[1] : ""}
+                    onValueChange={(v) => {
+                      const parts = (formData.date || "--").split("-");
+                      parts[1] = v;
+                      setFormData(p => ({ ...p, date: parts.join("-") }));
+                    }}
+                  >
+                    <SelectTrigger data-testid="input-expense-date-month">
+                      <SelectValue placeholder="MM" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 12 }, (_, i) => {
+                        const m = String(i + 1).padStart(2, "0");
+                        return <SelectItem key={m} value={m}>{m}</SelectItem>;
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <Select
+                    value={formData.date ? formData.date.split("-")[2] : ""}
+                    onValueChange={(v) => {
+                      const parts = (formData.date || "--").split("-");
+                      parts[2] = v;
+                      setFormData(p => ({ ...p, date: parts.join("-") }));
+                    }}
+                  >
+                    <SelectTrigger data-testid="input-expense-date-day">
+                      <SelectValue placeholder="DD" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 31 }, (_, i) => {
+                        const d = String(i + 1).padStart(2, "0");
+                        return <SelectItem key={d} value={d}>{d}</SelectItem>;
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
 
             <div className="space-y-3">
