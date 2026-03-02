@@ -40,7 +40,7 @@ A full-stack expense tracking application with receipt scanning, multi-language 
 ## Key Features
 - Expense CRUD with multi-currency support (CHF, EUR, GBP, USD, AUD)
 - Expense splitting: split single receipts into multiple line items across different categories
-- Receipt scanning: upload receipt photo, AI detects store and suggests category splits
+- Receipt scanning: upload receipt photo, AI detects store and auto-categorizes items by type (food/drink vs household vs personal care etc.), supports sub-categories
 - Store management: pre-populated Swiss/European stores + online retailers (COOP, Migros, Lidl, Aldi, Denner, Spar, Volg, Amazon, Digitec, Galaxus, Zalando, IKEA, H&M, Apple Store, Mediamarkt, Manor, Interdiscount)
 - Category management with color coding, translated default category names, and sub-categories (one level deep)
 - Default categories: Food & Dining (Groceries, Restaurants), Household, Transportation (Private, Public), Shopping (Clothing, Electronics), Entertainment, Energy & Telecom, Health (Pharmacy, Doctor)

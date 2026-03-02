@@ -18,6 +18,8 @@ function isAdmin(userId: string): boolean {
 }
 
 async function hasActiveSubscription(userId: string): Promise<boolean> {
+  if (isAdmin(userId)) return true;
+
   let sub = await storage.getSubscription(userId);
   if (!sub) {
     const trialStart = new Date();
@@ -603,7 +605,15 @@ export async function registerRoutes(
         storage.getStores(userId),
       ]);
 
-      const categoryNames = cats.map(c => c.name).join(", ");
+      const parentCats = cats.filter(c => !c.parentId);
+      const subCats = cats.filter(c => c.parentId);
+      const categoryTree = parentCats.map(p => {
+        const children = subCats.filter(s => s.parentId === p.id);
+        if (children.length > 0) {
+          return `${p.name} (sub-categories: ${children.map(c => c.name).join(", ")})`;
+        }
+        return p.name;
+      }).join("; ");
       const storeNames = storeList.map(s => s.name).join(", ");
 
       const openai = new OpenAI({
@@ -616,8 +626,8 @@ export async function registerRoutes(
         messages: [
           {
             role: "system",
-            content: `You analyze receipt images and extract structured data. 
-Available categories: ${categoryNames}
+            content: `You analyze receipt images and extract structured data.
+Available categories (with sub-categories where applicable): ${categoryTree}
 Available stores: ${storeNames}
 
 Return JSON with this exact structure:
@@ -627,9 +637,18 @@ Return JSON with this exact structure:
   "currency": "3-letter currency code like CHF, EUR etc",
   "date": "date in YYYY-MM-DD format or null",
   "items": [
-    { "description": "item description", "amount": "amount as number (negative for discounts/rebates)", "category": "best matching category name", "note": "optional note" }
+    { "description": "item description", "amount": "amount as number (negative for discounts/rebates)", "category": "best matching category name (use sub-category if applicable)", "note": "optional note" }
   ]
 }
+
+IMPORTANT - Smart category matching:
+- Classify each item by what it IS, not just by the store type.
+- Food and beverages (bread, milk, cheese, fruit, vegetables, meat, drinks, snacks, coffee, wine, beer, etc.) should go under the food/dining category or its "Groceries" sub-category.
+- Household/cleaning products (detergent, soap, sponges, trash bags, paper towels, cleaning spray, etc.) should go under the household category.
+- Personal care (shampoo, toothpaste, deodorant, razor, etc.) should go under health or household as appropriate.
+- A single receipt from a supermarket (e.g., COOP, Migros) will often contain items from MULTIPLE categories — split them correctly.
+- When a sub-category exists that fits better than the parent category, use the sub-category name.
+- If an item has appeared in previous transactions under a specific category, prefer that same category for consistency.
 
 IMPORTANT - Discount/Rebate handling:
 - Receipts often show discounts, rebates, or promotions. These appear with keywords like: Rabatt, Rebais, Rabais, Remise, Réduction, Discount, Aktion, Promo, %, Bon, Gutschein, Sconto, Descuento, Abzug, Vergünstigung, CUMULUS, Supercard.
@@ -639,7 +658,7 @@ IMPORTANT - Discount/Rebate handling:
 - If the sum of items exceeds the receipt total (TOTAL, SOMME, SUMME, etc.), check for items that are discounts and make them negative.
 
 If you can identify individual items on the receipt, list them. If not, create a single item for the total.
-Match store names to the available stores list. Match categories to the available categories list.`,
+Match store names to the available stores list. Match categories to the available categories list (prefer sub-categories when they fit).`,
           },
           {
             role: "user",
@@ -663,9 +682,11 @@ Match store names to the available stores list. Match categories to the availabl
         s => s.name.toLowerCase() === (parsed.store || "").toLowerCase()
       );
       const matchedItems = (parsed.items || []).map((item: any) => {
-        const matchedCat = cats.find(
-          c => c.name.toLowerCase() === (item.category || "").toLowerCase()
-        );
+        const itemCatName = (item.category || "").toLowerCase();
+        let matchedCat = cats.find(c => c.name.toLowerCase() === itemCatName);
+        if (!matchedCat) {
+          matchedCat = cats.find(c => itemCatName.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(itemCatName));
+        }
         return {
           ...item,
           categoryId: matchedCat?.id || null,
