@@ -88,6 +88,10 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -132,28 +136,6 @@ const port = parseInt(process.env.PORT || "5000", 10);
     serveStaticFiles(app);
   }
 
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
-    () => {
-      log(`serving on port ${port}`);
-    },
-  );
-
-  initStripe().catch(err => console.error('Stripe init error:', err));
-
-  // One-time data migration from dev to production
-  if (process.env.NODE_ENV === "production") {
-    import("./migrate-data").then(({ migrateData }) => {
-      migrateData()
-        .then(result => console.log("[MIGRATION]", result))
-        .catch(err => console.error("[MIGRATION ERROR]", err));
-    }).catch(err => console.error("[MIGRATION IMPORT ERROR]", err));
-  }
-
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -174,5 +156,26 @@ const port = parseInt(process.env.PORT || "5000", 10);
   } else {
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
+  }
+
+  httpServer.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true,
+    },
+    () => {
+      log(`serving on port ${port}`);
+    },
+  );
+
+  initStripe().catch(err => console.error('Stripe init error:', err));
+
+  if (process.env.NODE_ENV === "production") {
+    import("./migrate-data").then(({ migrateData }) => {
+      migrateData()
+        .then(result => console.log("[MIGRATION]", result))
+        .catch(err => console.error("[MIGRATION ERROR]", err));
+    }).catch(err => console.error("[MIGRATION IMPORT ERROR]", err));
   }
 })();
