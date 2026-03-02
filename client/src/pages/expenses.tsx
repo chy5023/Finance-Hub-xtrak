@@ -60,6 +60,7 @@ export default function ExpensesPage() {
   const [editExpense, setEditExpense] = useState<ExpenseWithItems | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [filterReceipts, setFilterReceipts] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCatName, setNewCatName] = useState("");
@@ -461,6 +462,7 @@ export default function ExpensesPage() {
 
   const filteredExpenses = expenses
     .filter(e => {
+      if (filterReceipts && !e.receiptImage) return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const storeName = storeMap.get(e.storeId || "")?.name || "";
@@ -534,6 +536,15 @@ export default function ExpensesPage() {
             {renderCategoryOptions()}
           </SelectContent>
         </Select>
+        <Button
+          variant={filterReceipts ? "default" : "outline"}
+          size="icon"
+          onClick={() => setFilterReceipts(p => !p)}
+          title={t("expenses.filterReceipts")}
+          data-testid="button-filter-receipts"
+        >
+          <Camera className="w-4 h-4" />
+        </Button>
       </div>
 
       {filteredExpenses.length === 0 ? (
