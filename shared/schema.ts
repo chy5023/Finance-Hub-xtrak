@@ -42,6 +42,7 @@ export const expenses = pgTable("expenses", {
   description: text("description").notNull(),
   date: timestamp("date").notNull().defaultNow(),
   notes: text("notes"),
+  receiptImage: text("receipt_image"),
   isRecurring: boolean("is_recurring").notNull().default(false),
   recurrencePattern: varchar("recurrence_pattern", { length: 20 }),
   recurrenceDay: integer("recurrence_day"),
@@ -118,6 +119,7 @@ export const insertHouseholdMemberSchema = createInsertSchema(householdMembers).
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true, createdAt: true }).extend({
   amount: z.string().or(z.number()).transform(val => String(val)),
   date: z.string().or(z.date()).transform(val => typeof val === "string" ? new Date(val) : val),
+  receiptImage: z.string().nullable().optional(),
   isRecurring: z.boolean().optional().default(false),
   recurrencePattern: z.string().nullable().optional(),
   recurrenceDay: z.number().nullable().optional(),

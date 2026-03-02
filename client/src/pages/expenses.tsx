@@ -79,11 +79,14 @@ export default function ExpensesPage() {
     memberId: "",
     date: format(new Date(), "yyyy-MM-dd"),
     notes: "",
+    receiptImage: null as string | null,
+    saveReceipt: false,
     isRecurring: false,
     recurrencePattern: "" as string,
     recurrenceDay: null as number | null,
     recurrenceEndDate: "" as string,
   });
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
 
   const [splitItems, setSplitItems] = useState<SplitItem[]>([]);
 
@@ -239,6 +242,8 @@ export default function ExpensesPage() {
       memberId: "",
       date: format(new Date(), "yyyy-MM-dd"),
       notes: "",
+      receiptImage: null,
+      saveReceipt: false,
       isRecurring: false,
       recurrencePattern: "",
       recurrenceDay: null,
@@ -264,6 +269,8 @@ export default function ExpensesPage() {
       memberId: expense.memberId || "",
       date: format(new Date(expense.date), "yyyy-MM-dd"),
       notes: expense.notes || "",
+      receiptImage: null,
+      saveReceipt: !!expense.receiptImage,
       isRecurring: expense.isRecurring || false,
       recurrencePattern: expense.recurrencePattern || "",
       recurrenceDay: expense.recurrenceDay ?? null,
@@ -292,6 +299,7 @@ export default function ExpensesPage() {
       memberId: formData.memberId || null,
       date: formData.date,
       notes: formData.notes || null,
+      ...(formData.receiptImage !== null ? { receiptImage: formData.saveReceipt ? formData.receiptImage : null } : formData.saveReceipt ? {} : { receiptImage: null }),
       isRecurring: formData.isRecurring,
       recurrencePattern: formData.isRecurring ? formData.recurrencePattern : null,
       recurrenceDay: formData.isRecurring ? formData.recurrenceDay : null,
@@ -399,6 +407,8 @@ export default function ExpensesPage() {
         description: data.store || prev.description,
         storeId: data.storeId || prev.storeId,
         date: data.date || prev.date,
+        receiptImage: `data:image/jpeg;base64,${base64}`,
+        saveReceipt: true,
       }));
 
       if (data.items && data.items.length > 0) {
@@ -570,6 +580,24 @@ export default function ExpensesPage() {
                           <Badge variant="outline" className="gap-1">
                             <Repeat className="w-3 h-3" />
                             {t("expenses.recurring")}
+                          </Badge>
+                        )}
+                        {expense.receiptImage && (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 cursor-pointer"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              try {
+                                const res = await apiRequest("GET", `/api/expenses/${expense.id}/receipt`);
+                                const data = await res.json();
+                                setReceiptPreview(data.receiptImage);
+                              } catch { /* ignore */ }
+                            }}
+                            data-testid={`badge-receipt-${expense.id}`}
+                          >
+                            <Camera className="w-3 h-3" />
+                            {t("expenses.receipt")}
                           </Badge>
                         )}
                         {member && <Badge variant="secondary">{member.name}</Badge>}
@@ -975,6 +1003,34 @@ export default function ExpensesPage() {
               />
             </div>
 
+            {(formData.receiptImage || formData.saveReceipt) && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="save-receipt"
+                    checked={formData.saveReceipt}
+                    onCheckedChange={(checked) => setFormData(p => ({ ...p, saveReceipt: !!checked }))}
+                    data-testid="checkbox-save-receipt"
+                  />
+                  <Label htmlFor="save-receipt" className="text-sm cursor-pointer">{t("expenses.saveReceipt")}</Label>
+                </div>
+                {formData.receiptImage ? (
+                  <div
+                    className="w-20 h-20 rounded-md border overflow-hidden cursor-pointer"
+                    onClick={() => setReceiptPreview(formData.receiptImage)}
+                    data-testid="receipt-thumbnail"
+                  >
+                    <img src={formData.receiptImage} alt="Receipt" className="w-full h-full object-cover" />
+                  </div>
+                ) : formData.saveReceipt && editExpense ? (
+                  <Badge variant="outline" className="gap-1">
+                    <Camera className="w-3 h-3" />
+                    {t("expenses.receipt")}
+                  </Badge>
+                ) : null}
+              </div>
+            )}
+
             <div className="border-t pt-4 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <Label className="text-sm font-semibold">{t("expenses.splitItems")}</Label>
@@ -1130,6 +1186,37 @@ export default function ExpensesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!receiptPreview} onOpenChange={() => setReceiptPreview(null)}>
+        <DialogContent className="max-w-lg p-2">
+          <DialogHeader>
+            <DialogTitle>{t("expenses.receipt")}</DialogTitle>
+          </DialogHeader>
+          {receiptPreview && (
+            <div className="flex flex-col items-center gap-3">
+              <img
+                src={receiptPreview}
+                alt="Receipt"
+                className="max-h-[70vh] w-auto rounded-md"
+                data-testid="receipt-full-image"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  a.href = receiptPreview;
+                  a.download = `receipt-${format(new Date(), "yyyy-MM-dd")}.jpg`;
+                  a.click();
+                }}
+                data-testid="button-download-receipt"
+              >
+                {t("expenses.downloadReceipt")}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

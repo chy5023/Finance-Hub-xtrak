@@ -129,7 +129,8 @@ export async function registerRoutes(
       const withItems = await Promise.all(
         items.map(async (exp) => {
           const expItems = await storage.getExpenseItems(exp.id);
-          return { ...exp, items: expItems };
+          const { receiptImage, ...rest } = exp;
+          return { ...rest, receiptImage: receiptImage ? true : null, items: expItems };
         })
       );
       res.json(withItems);
@@ -231,6 +232,23 @@ export async function registerRoutes(
       }
       console.error("Error updating expense:", error);
       res.status(500).json({ message: "Failed to update expense" });
+    }
+  });
+
+  app.get("/api/expenses/:id/receipt", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense || expense.userId !== userId) {
+        return res.status(404).json({ message: "Expense not found" });
+      }
+      if (!expense.receiptImage) {
+        return res.status(404).json({ message: "No receipt image" });
+      }
+      res.json({ receiptImage: expense.receiptImage });
+    } catch (error) {
+      console.error("Error fetching receipt:", error);
+      res.status(500).json({ message: "Failed to fetch receipt" });
     }
   });
 
