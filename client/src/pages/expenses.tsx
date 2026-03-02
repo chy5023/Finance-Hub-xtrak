@@ -409,7 +409,7 @@ export default function ExpensesPage() {
         storeId: data.storeId || prev.storeId,
         date: data.date || prev.date,
         receiptImage: `data:image/jpeg;base64,${base64}`,
-        saveReceipt: true,
+        saveReceipt: false,
       }));
 
       if (data.items && data.items.length > 0) {
