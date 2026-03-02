@@ -678,6 +678,21 @@ Match store names to the available stores list. Match categories to the availabl
       const content = response.choices[0]?.message?.content || "{}";
       const parsed = JSON.parse(content);
 
+      if (parsed.date) {
+        const scannedDate = new Date(parsed.date);
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const scannedYear = scannedDate.getFullYear();
+        if (scannedYear < currentYear - 1 || scannedYear > currentYear + 1) {
+          const lastTwoDigits = scannedYear % 100;
+          const currentLastTwo = currentYear % 100;
+          if (lastTwoDigits % 10 === currentLastTwo % 10) {
+            scannedDate.setFullYear(currentYear);
+            parsed.date = scannedDate.toISOString().split("T")[0];
+          }
+        }
+      }
+
       const matchedStore = storeList.find(
         s => s.name.toLowerCase() === (parsed.store || "").toLowerCase()
       );
